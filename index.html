@@ -197,6 +197,10 @@ canvas.mello { flex: none; display: block; width: 6rem; height: 6rem; image-rend
 .beside { display: flex; align-items: flex-end; justify-content: space-between; gap: .5rem; }
 .beside .mello { margin-bottom: -.375rem; }
 .sound { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+#music-feedback { display: contents; }
+#music-status:not(:empty), #music-help { flex-basis: 100%; max-width: 42rem; }
+#music-status:empty { position: absolute; }
+#music-help summary { cursor: pointer; text-decoration: underline; padding-block: .5rem; }
 .sound .btn { border-color: var(--line); padding-inline: .875rem; }
 .sound label { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
 .sound input { width: 7rem; height: 2.75rem; accent-color: var(--ink); }
@@ -283,9 +287,16 @@ html:not(.calm) .rods.grow li { animation: place .28s ease-out both; animation-d
       <button class="btn" type="button" id="lang-en" lang="en">English</button><button class="btn" type="button" id="lang-he" lang="he">עברית</button>
     </div>
     <div class="sound">
-      <button class="btn music" type="button" id="music"></button>
+      <button class="btn music" type="button" id="music" aria-describedby="music-status"></button>
       <label id="volume-box" hidden><span data-t="volume"></span> <input type="range" id="volume" min="0" max="100" value="50" step="5"></label>
       <button class="btn" type="button" id="motion" role="switch" aria-checked="true"></button>
+    </div>
+    <div id="music-feedback">
+      <div id="music-status" role="status" aria-live="polite" aria-atomic="true"></div>
+      <details id="music-help" hidden>
+        <summary data-t="noSound"></summary>
+        <div data-t="soundHelp"></div>
+      </details>
     </div>
     <nav class="views" aria-label="Views" data-t-label="views">
       <button class="btn" type="button" id="nav-menu" data-t="navMenu"></button>
@@ -448,7 +459,7 @@ html:not(.calm) .rods.grow li { animation: place .28s ease-out both; animation-d
         <h3 id="paused-title" data-t="paused"></h3>
         <button class="btn main" type="button" id="resume" data-t="resume"></button>
         <button class="btn" type="button" id="pause-restart" data-t="restartTrip"></button>
-        <button class="btn music" type="button" id="pause-music"></button>
+        <button class="btn music" type="button" id="pause-music" aria-describedby="music-status"></button>
         <button class="btn" type="button" id="pause-menu" data-t="navMenu"></button>
       </div>
       </div>
@@ -865,6 +876,13 @@ window.MelloArt = {
       help: { title: 'Hints and turns', say: 'The hint button counts up the rows for you. With two players, one finds the total and the other lays each group.' },
     },
     playMusic: 'Play music',
+    retryMusic: 'Retry music',
+    cancelMusic: 'Cancel music',
+    startingMusic: 'Starting music…',
+    musicFailed: 'Music could not start or was interrupted. Try again, or open the game in your browser.',
+    zeroVolume: 'Music volume is zero. Move the volume slider up to hear it.',
+    noSound: 'No sound?',
+    soundHelp: 'Check the music slider, media volume and connected headphones. On iPhone, check Silent mode. If you opened the game inside another app, try Safari and tap Play music.',
     mute: 'Mute music',
     unmute: 'Unmute music',
     navMenu: 'Main menu',
@@ -1048,6 +1066,13 @@ window.MelloArt = {
       help: { title: 'רמזים ותורות', say: 'כפתור הרמז סופר את השורות יחד אתכם. בשני שחקנים, אחד מוצא את הסכום והשני מניח כל קבוצה.' },
     },
     playMusic: 'הפעלת מוזיקה',
+    retryMusic: 'ניסיון נוסף להפעלת המוזיקה',
+    cancelMusic: 'ביטול הפעלת המוזיקה',
+    startingMusic: 'המוזיקה מתחילה…',
+    musicFailed: 'המוזיקה לא התחילה או נקטעה. אפשר לנסות שוב או לפתוח את המשחק בדפדפן.',
+    zeroVolume: 'עוצמת המוזיקה היא אפס. כדי לשמוע, הגבירו את העוצמה במחוון.',
+    noSound: 'לא שומעים?',
+    soundHelp: 'בדקו את מחוון המוזיקה, את עוצמת המדיה ואת האוזניות המחוברות. באייפון בדקו אם מצב שקט מופעל. אם המשחק נפתח בתוך יישום אחר, נסו לפתוח אותו בספארי וללחוץ על הפעלת מוזיקה.',
     mute: 'השתקת המוזיקה',
     unmute: 'ביטול ההשתקה',
     navMenu: 'תפריט ראשי',
@@ -1181,10 +1206,7 @@ window.MelloArt = {
     document.documentElement.classList.toggle('calm', calm());
     $('motion').setAttribute('aria-checked', String(!calm()));
     $('motion').textContent = calm() ? T.motionOff : T.motionOn;
-    document.querySelectorAll('.music').forEach((button) => { // the label says what pressing it will do
-      button.textContent = `♪ ${tune.on ? T.mute : tune.audio ? T.unmute : T.playMusic}`;
-    });
-    $('volume-box').hidden = !tune.on;
+    drawMusic();
   }
   $('motion').addEventListener('click', () => {
     motionChoice = calm();
@@ -1200,7 +1222,22 @@ window.MelloArt = {
   const CHORDS = [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59],
     [48, 55, 60, 64], [45, 52, 57, 60], [41, 50, 53, 57], [48, 55, 60, 64]];
   const BEAT = 0.72;
-  const tune = { on: false, audio: null, out: null, timer: 0, next: 0 };
+  const tune = { wanted: false, audio: null, out: null, timer: 0, next: 0,
+    phase: 'off', attempt: 0, away: document.hidden };
+
+  function drawMusic() {
+    const playing = tune.phase === 'playing';
+    const pending = tune.phase === 'starting';
+    const failed = tune.phase === 'failed';
+    const label = failed ? T.retryMusic : pending ? T.cancelMusic :
+      playing ? T.mute : tune.audio ? T.unmute : T.playMusic;
+    document.querySelectorAll('.music').forEach(button => { button.textContent = '♪ ' + label; });
+    $('volume-box').hidden = !playing;
+    $('music-help').hidden = !playing && !failed;
+    const status = failed ? T.musicFailed : pending ? T.startingMusic :
+      playing && Number($('volume').value) === 0 ? T.zeroVolume : '';
+    if ($('music-status').textContent !== status) $('music-status').textContent = status;
+  }
   function note(midi, at, length, level, wave) {
     const { audio, out } = tune;
     const voice = audio.createOscillator();
@@ -1210,11 +1247,14 @@ window.MelloArt = {
     swell.gain.setValueAtTime(0, at);
     swell.gain.linearRampToValueAtTime(level, at + 0.04);
     swell.gain.exponentialRampToValueAtTime(0.0008, at + length);
-    voice.connect(swell).connect(out);
+    voice.connect(swell);
+    swell.connect(out);
     voice.start(at);
     voice.stop(at + length + 0.05);
   }
   function scheduleTune() {
+    // After a throttled timer, skip elapsed verses instead of scheduling a backlog.
+    if (tune.next < tune.audio.currentTime) tune.next = tune.audio.currentTime + 0.05;
     while (tune.next < tune.audio.currentTime + 1.5) { // one whole verse at a time
       let at = tune.next;
       MELODY.forEach(([midi, beats]) => {
@@ -1230,33 +1270,109 @@ window.MelloArt = {
   function setLoudness() {
     tune.out.gain.setTargetAtTime((Number($('volume').value) / 100) ** 2, tune.audio.currentTime, 0.05);
   }
-  document.querySelectorAll('.music').forEach((button) => button.addEventListener('click', () => {
-    tune.on = !tune.on;
-    if (tune.on && !tune.audio) {
-      tune.audio = new (window.AudioContext || window.webkitAudioContext)();
-      tune.audio.onerror = () => { // the device lost its sound output: back to "Play music", ready to try again
-        clearInterval(tune.timer);
-        Object.assign(tune, { on: false, audio: null });
-        drawSettings();
-      };
-      tune.out = tune.audio.createGain();
-      tune.out.gain.value = 0;
-      tune.out.connect(tune.audio.destination);
-      tune.next = tune.audio.currentTime + 0.1;
-      tune.timer = setInterval(() => { if (tune.on) scheduleTune(); }, 400);
-      scheduleTune();
-      setLoudness();
+  function releaseMusic(failed) {
+    ++tune.attempt;
+    clearInterval(tune.timer);
+    const audio = tune.audio;
+    if (audio) {
+      audio.onstatechange = audio.onerror = null;
+      try { tune.out?.disconnect(); } catch {}
+      try { Promise.resolve(audio.close()).catch(() => {}); } catch {}
     }
-    if (tune.on) tune.audio.resume();
-    else tune.audio.suspend();
-    drawSettings();
+    Object.assign(tune, { audio: null, out: null, phase: failed ? 'failed' : 'off' });
+    if (failed) tune.wanted = false;
+    drawMusic();
+  }
+
+  function pauseMusic() {
+    const id = ++tune.attempt;
+    clearInterval(tune.timer);
+    tune.phase = 'off';
+    drawMusic();
+    if (!tune.audio) return;
+    // Silence the graph even if the browser refuses to suspend it.
+    try {
+      tune.out.gain.cancelScheduledValues(tune.audio.currentTime);
+      tune.out.gain.value = 0;
+      Promise.resolve(tune.audio.suspend()).catch(() => {
+        if (id === tune.attempt) releaseMusic(false);
+      });
+    } catch { releaseMusic(false); }
+  }
+
+  function startMusic() {
+    const id = ++tune.attempt;
+    const fail = () => { if (id === tune.attempt) releaseMusic(true); };
+    clearInterval(tune.timer);
+    tune.phase = 'starting';
+    drawMusic();
+    try {
+      if (!tune.audio) {
+        const audio = new (window.AudioContext || window.webkitAudioContext)();
+        tune.audio = audio;
+        tune.out = audio.createGain();
+        tune.out.gain.value = 0;
+        tune.out.connect(audio.destination);
+        tune.next = 0;
+        audio.onerror = () => { if (audio === tune.audio) releaseMusic(tune.wanted && !tune.away); };
+      }
+      const audio = tune.audio;
+      let resumed = false;
+      let lastTime = audio.currentTime;
+      let lastProgress = performance.now();
+      function check() {
+        if (id !== tune.attempt) return;
+        if (document.hidden) { background(); return; }
+        try {
+          if (audio.state === 'closed') return fail();
+          // A resume promise can remain pending. A running context can also stall.
+          if (!resumed || audio.state !== 'running' || audio.currentTime === lastTime) {
+            if (tune.phase === 'playing' && audio.state !== 'running') {
+              tune.phase = 'starting';
+              drawMusic();
+            }
+            if (performance.now() - lastProgress >= 4000) fail();
+            return;
+          }
+          lastProgress = performance.now();
+          lastTime = audio.currentTime;
+          if (tune.phase !== 'playing') {
+            setLoudness();
+            tune.phase = 'playing';
+            drawMusic();
+          }
+          scheduleTune();
+        } catch { fail(); }
+      }
+      audio.onstatechange = check;
+      // Keep resume in the tap handler, before any asynchronous work.
+      const result = audio.resume();
+      tune.timer = setInterval(check, 200);
+      Promise.resolve(result).then(() => { resumed = true; check(); }, fail);
+    } catch { fail(); }
+  }
+  document.querySelectorAll('.music').forEach(button => button.addEventListener('click', () => {
+    tune.wanted = !tune.wanted;
+    if (tune.wanted) startMusic();
+    else pauseMusic();
   }));
-  $('volume').addEventListener('input', setLoudness);
-  document.addEventListener('visibilitychange', () => { // quiet while the page is in the background
-    if (!tune.on) return;
-    if (document.hidden) tune.audio.suspend();
-    else tune.audio.resume();
+  $('volume').addEventListener('input', () => {
+    if (tune.phase !== 'playing') return;
+    try { setLoudness(); drawMusic(); } catch { releaseMusic(true); }
   });
+  function background() {
+    if (tune.away) return;
+    tune.away = true;
+    if (tune.wanted) pauseMusic();
+  }
+  function foreground() {
+    if (!tune.away || document.hidden) return;
+    tune.away = false;
+    if (tune.wanted) startMusic();
+  }
+  document.addEventListener('visibilitychange', () => document.hidden ? background() : foreground());
+  window.addEventListener('pagehide', background);
+  window.addEventListener('pageshow', foreground);
 
   /* ---------- Practice ---------- */
 
