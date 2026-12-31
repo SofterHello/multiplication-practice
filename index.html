@@ -7,6 +7,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="description" content="Practise the 0 to 12 multiplication tables at your own pace.">
 <title>Multiplication practice</title>
+<meta name="claude:search" content="A calm, untimed times tables app in English and Hebrew, covering 0 to 12. Practise with picture hints, take a short self-test, look up any answer in the full table, or play a gentle platform game in which Mello, a lavender pixel-art bunny, travels the world and builds bridges by solving multiplications. Works for one player or two sharing a device, with keyboard or touch. Also known as a multiplication game, maths practice or לוח הכפל.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23d8352a' d='M1 2h5v3H1z'/%3E%3Cpath fill='%23b0489b' d='M1 6h10v3H1z'/%3E%3Cpath fill='%231f5fbf' d='M1 10h14v3H1z'/%3E%3C/svg%3E">
 <style>
 :root {
@@ -395,6 +396,11 @@ html:not(.calm) .rods.grow li { animation: place .28s ease-out both; animation-d
           <label><input type="radio" name="players" value="one" checked> <span data-t="onePlayer"></span></label>
           <label><input type="radio" name="players" value="two"> <span data-t="twoPlayers"></span></label>
         </div>
+        <div class="mode" role="radiogroup" data-t-label="journey">
+          <label><input type="radio" name="journey" value="short" checked> <span data-t="journeyShort"></span></label>
+          <label><input type="radio" name="journey" value="long"> <span data-t="journeyLong"></span></label>
+          <label><input type="radio" name="journey" value="grand"> <span data-t="journeyGrand"></span></label>
+        </div>
         <div class="mode" role="radiogroup" data-t-label="pace">
           <label><input type="radio" name="pace" value="walk"> <span data-t="paceWalk"></span></label>
           <label><input type="radio" name="pace" value="steps"> <span data-t="paceSteps"></span></label>
@@ -468,7 +474,10 @@ html:not(.calm) .rods.grow li { animation: place .28s ease-out both; animation-d
         <canvas class="mello" id="end-mello" width="64" height="64" aria-hidden="true"></canvas>
         <h2 id="trip-end-title" tabindex="-1" data-t="tripEnd"></h2>
         <p id="trip-end-text"></p>
-        <button class="btn main" type="button" id="trip-again" data-t="tripAgain"></button>
+        <div class="actions">
+          <button class="btn main" type="button" id="trip-again" data-t="tripAgain"></button>
+          <button class="btn" type="button" id="trip-longer" data-t="tripLonger"></button>
+        </div>
       </div>
 
       <div class="how">
@@ -678,15 +687,30 @@ html:not(.calm) .rods.grow li { animation: place .28s ease-out both; animation-d
   /* ---------- Mello's World Adventure ----------
      Each stop ends at a river n groups of t planks wide. Finding the total opens the
      bridge: alone it lays itself; with two players, the second lays it group by group. */
-  const STOPS = 6;
-  const WIDEST_RIVER = 20;
+  const JOURNEYS = {
+    short: { stops: 6, most: 20 },
+    long: { stops: 9, most: 50, from: 10, low: 2, high: 10 },
+    grand: { stops: 12, most: 144, from: 15, low: 3, high: 12 },
+  };
 
-  function planTrip(random = Math.random) {
+  function planTrip(kind = 'short', random = Math.random) {
+    const { stops, most, from, low, high } = JOURNEYS[kind];
+    if (kind !== 'short') {
+      // Totals in order, cut into one band for each river, so every journey climbs from easier to harder
+      const facts = range(low, high).flatMap((n) => range(low, high).map((t) => ({ n, t })));
+      const totals = [...new Set(facts.map(product))].filter((x) => x >= from && x <= most).sort((a, b) => a - b);
+      return range(0, stops - 1).map((i) => {
+        const band = totals.slice(Math.round((i * totals.length) / stops), Math.round(((i + 1) * totals.length) / stops));
+        const total = shuffle(band, random)[0];
+        const fact = shuffle(facts.filter((f) => product(f) === total), random)[0];
+        return { fact, options: bundlesFor(fact, random) };
+      });
+    }
     const facts = range(2, 5).flatMap((n) => range(2, 10).map((t) => ({ n, t })))
-      .filter((f) => product(f) <= WIDEST_RIVER);
+      .filter((f) => product(f) <= most);
     const picked = [];
     shuffle(facts, random).forEach((f) => {
-      if (picked.length < STOPS && !picked.some((p) => product(p) === product(f))) picked.push(f);
+      if (picked.length < stops && !picked.some((p) => product(p) === product(f))) picked.push(f);
     });
     return picked.sort((a, b) => product(a) - product(b)).map((fact) => ({ fact, options: bundlesFor(fact, random) }));
   }
@@ -695,8 +719,26 @@ html:not(.calm) .rods.grow li { animation: place .28s ease-out both; animation-d
   function bundlesFor(fact, random = Math.random) {
     const { n, t } = fact;
     const total = n * t;
-    const near = [...new Set([total - t, total + t, n + t, total - 1, total + 2])].filter((x) => x > 0 && x !== total);
+    const close = total > 20 ? [total - t, total + t, total - n, total + n] : [total - t, total + t, n + t, total - 1, total + 2];
+    const near = [...new Set(close)].filter((x) => x > 0 && x !== total);
     return shuffle([total, ...shuffle(near, random).slice(0, 2)], random);
+  }
+
+  /* What a bundle that doesn't fit would really make. */
+  function explainBundle(fact, value) {
+    const { n, t } = fact;
+    if (value !== n + t && value % t === 0) return { kind: 'groups', n, t, value, count: value / t };
+    if (value !== n + t && value % n === 0) return { kind: 'size', n, t, value, size: value / n };
+    return explainMiss(fact, value);
+  }
+
+  /* A way to reach n groups from an easier number of groups: 5 or 10. */
+  function bridgeHint({ n, t }) {
+    if (n === 7 || n === 8) return { kind: 'split', n, t, base: 5, rest: n - 5 };
+    if (n === 12) return { kind: 'split', n, t, base: 10, rest: 2 };
+    if (n === 9) return { kind: 'tenLess', n, t };
+    if (n === 10 && t !== 10) return { kind: 'swap', n, t };
+    return { kind: 'oneMore', n, t };
   }
 
   /* One river: 'choose' the bundle, 'build' (two players only), then 'cross'. */
@@ -720,7 +762,7 @@ html:not(.calm) .rods.grow li { animation: place .28s ease-out both; animation-d
   const api = {
     MIN, MAX, NUMBERS, REVISIT_GAP, product, sameFact, factsFor, shuffle,
     createDeck, parseAnswer, explainMiss, hintFor, emptyProgress, recordResult, buildTest, scoreTest,
-    STOPS, WIDEST_RIVER, planTrip, newRiver, laidCount, fullBridge, chooseBundle, layGroup,
+    JOURNEYS, planTrip, explainBundle, bridgeHint, newRiver, laidCount, fullBridge, chooseBundle, layGroup,
   };
   root.Maths = api;
 })(globalThis);
@@ -782,6 +824,7 @@ window.MelloArt = {
       zero: ({ n, t }) => `Not yet. Picture ${enGroups(n, t)}: how many is that altogether?`,
       sum: ({ n, t, value }) => `Not yet. ${value} is ${n} + ${t}. This one is ${enGroups(n, t)}.`,
       groups: ({ n, t, value, count }) => `Not yet. ${value} is ${enGroups(count, t)}. This one is ${enGroups(n, t)}.`,
+      size: ({ n, t, value, size }) => `Not yet. ${value} is ${enGroups(n, size)}. This one is ${enGroups(n, t)}.`,
       again: () => 'Not yet. Have another go, or build it up with the hint.',
     },
     hintTitle: (n, t) => `Build it up: ${enGroups(n, t)}`,
@@ -793,6 +836,12 @@ window.MelloArt = {
       emptyGroups: () => 'Each group is empty. However many you add, there is still nothing there.',
       oneGroup: (n, t) => `There is just one group of ${t}.`,
       oneMore: (n, t) => `${enGroups(n - 1, t)} ${n === 2 ? 'makes' : 'make'} ${(n - 1) * t}. Add one more ${t}.`,
+    },
+    bridgeTip: {
+      oneMore: ({ n, t }) => `${enGroups(n - 1, t)} ${n === 2 ? 'makes' : 'make'} ${(n - 1) * t}. Add one more ${t}.`,
+      split: ({ t, base, rest }) => `${enGroups(base, t)} make ${base * t}. ${rest} more groups make ${rest * t}. Put them together.`,
+      tenLess: ({ t }) => `${enGroups(10, t)} make ${10 * t}. Take one group of ${t} away.`,
+      swap: ({ n, t }) => `${enGroups(n, t)} make the same as ${enGroups(t, n)}.`,
     },
     reveal: 'Show the answer',
     revealed: (n, t) => `${equation(n, t)}. See how it builds up below. It will come round again.`,
@@ -847,10 +896,16 @@ window.MelloArt = {
     testAgain: 'Choose another test',
 
     gameTitle: 'Mello’s World Adventure - Maths Edition',
-    gameIntro: 'Mello the bunny is hopping around the world. Each place ends at a river, and the right bundle of planks makes a bridge. There’s no timer and nothing to lose: a wrong bundle or a splash just means another go.',
+    gameIntro: 'Mello the bunny is hopping around the world. Each place ends at a river, and the right bundle of planks makes a bridge. There’s no timer and nothing to lose: a wrong bundle or a splash just means another go. Longer journeys have more rivers and bigger sums.',
     players: 'Players',
     onePlayer: 'One player',
     twoPlayers: 'Two players, this device',
+    journey: 'Journey',
+    journeyShort: 'Short journey, sums to 20',
+    journeyLong: 'Longer, sums to 50',
+    journeyGrand: 'Grand tour, sums to 144',
+    tripLonger: 'Try a longer journey',
+    broughtBack: 'Welcome back. Your journey is just as you left it.',
     sharedNote: 'Two players share this one device, side by side. This isn’t online play. Player 1 is Mello, who finds the right bundle. Player 2 is Sunny the bird, who lays the bridge group by group. Every river needs you both.',
     volume: 'Volume',
     motionOn: 'Motion on',
@@ -903,7 +958,7 @@ window.MelloArt = {
     melloTurn: 'Player 1, Mello',
     sunnyTurn: 'Player 2, Sunny',
     bothTurn: 'Both players',
-    places: ['London', 'The Alps', 'The Sahara', 'Kenya', 'Tokyo', 'New York'],
+    places: ['London', 'The Alps', 'The Sahara', 'Kenya', 'Tokyo', 'New York', 'India', 'China', 'Hawaii', 'Australia', 'Antarctica', 'The Amazon'],
     either: (list) => `${list.slice(0, -1).join(', ')} or ${list[list.length - 1]}`,
     askTotal: (place, n, t, list) => `${place}: the river is ${enGroups(n, t)} planks wide. Which bundle fits: ${list}?`,
     askBuild: (count, n, t) => `Drop ${t} planks on each dashed outline. ${count} of ${n} groups laid.`,
@@ -920,7 +975,7 @@ window.MelloArt = {
     drop: 'Drop or hint',
     bundleFound: (n, t) => `${equation(n, t)}. That’s the one! Now Sunny can lay ${enGroups(n, t)}.`,
     bridgeBuilt: (n, t) => `${equation(n, t)}. ${enGroups(n, t)} planks reach right across!`,
-    laidSoFar: (count, t) => `${enGroups(count, t)} makes ${count * t} so far.`,
+    laidSoFar: (count, t) => `${enGroups(count, t)} ${count === 1 ? 'makes' : 'make'} ${count * t} so far.`,
     builtTogether: (n, t) => `${equation(n, t)}. You built it together!`,
     overOutline: 'Fly over an empty dashed outline, then drop.',
     splash: 'Splash! Mello is back on dry land, and nothing is lost.',
@@ -972,6 +1027,7 @@ window.MelloArt = {
       zero: ({ n, t }) => `עוד לא. דמיינו ${heGroups(n, t)}: כמה זה ביחד?`,
       sum: ({ n, t, value }) => `עוד לא. ${value} זה ${ltr(`${n} + ${t}`)}. כאן יש ${heGroups(n, t)}.`,
       groups: ({ n, t, value, count }) => `עוד לא. ${value} זה ${heGroups(count, t)}. כאן יש ${heGroups(n, t)}.`,
+      size: ({ n, t, value, size }) => `עוד לא. ${value} זה ${heGroups(n, size)}. כאן יש ${heGroups(n, t)}.`,
       again: () => 'עוד לא. אפשר לנסות שוב, או לבנות את התשובה בעזרת הרמז.',
     },
     hintTitle: (n, t) => `בונים צעד אחר צעד: ${heGroups(n, t)}`,
@@ -983,6 +1039,12 @@ window.MelloArt = {
       emptyGroups: () => 'כל קבוצה ריקה. לא משנה כמה קבוצות מוסיפים, עדיין אין בהן כלום.',
       oneGroup: (n, t) => `יש כאן רק קבוצה אחת של ${t}.`,
       oneMore: (n, t) => `${heGroups(n - 1, t)} זה ${(n - 1) * t}. מוסיפים עוד ${t}.`,
+    },
+    bridgeTip: {
+      oneMore: ({ n, t }) => `${heGroups(n - 1, t)} זה ${(n - 1) * t}. מוסיפים עוד ${t}.`,
+      split: ({ t, base, rest }) => `${heGroups(base, t)} זה ${base * t}. עוד ${rest} קבוצות זה ${rest * t}. מחברים את שני החלקים.`,
+      tenLess: ({ t }) => `${heGroups(10, t)} זה ${10 * t}. מורידים קבוצה אחת של ${t}.`,
+      swap: ({ n, t }) => `${heGroups(n, t)} זה אותו דבר כמו ${heGroups(t, n)}.`,
     },
     reveal: 'הצגת התשובה',
     revealed: (n, t) => `${heEq(n, t)}. למטה רואים איך התשובה נבנית. השאלה תחזור בהמשך.`,
@@ -1037,10 +1099,16 @@ window.MelloArt = {
     testAgain: 'לבחירת מבחן אחר',
 
     gameTitle: 'ההרפתקה של מלו מסביב לעולם - מהדורת מתמטיקה',
-    gameIntro: 'הארנבון מלו מקפץ מסביב לעולם. בסוף כל מקום יש נהר, וחבילת הקרשים הנכונה הופכת לגשר. אין שעון ואין מה להפסיד: אחרי חבילה לא מתאימה או נפילה למים פשוט מנסים שוב.',
+    gameIntro: 'הארנבון מלו מקפץ מסביב לעולם. בסוף כל מקום יש נהר, וחבילת הקרשים הנכונה הופכת לגשר. אין שעון ואין מה להפסיד: אחרי חבילה לא מתאימה או נפילה למים פשוט מנסים שוב. במסעות הארוכים יש יותר נהרות ותרגילים גדולים יותר.',
     players: 'שחקנים',
     onePlayer: 'שחקן אחד',
     twoPlayers: 'שני שחקנים, במכשיר הזה',
+    journey: 'מסע',
+    journeyShort: 'מסע קצר, עד 20',
+    journeyLong: 'מסע ארוך, עד 50',
+    journeyGrand: 'מסע ענק, עד 144',
+    tripLonger: 'לצאת למסע ארוך יותר',
+    broughtBack: 'ברוכים השבים. המסע מחכה בדיוק איפה שעצרתם.',
     sharedNote: 'שני השחקנים משתמשים יחד במכשיר הזה, זה לצד זה. זה לא משחק ברשת. שחקן 1 הוא מלו, שמוצא את החבילה הנכונה. שחקן 2 הוא הציפור סאני, שמניחה את הגשר קבוצה אחרי קבוצה. כל נהר צריך את שניכם.',
     volume: 'עוצמה',
     motionOn: 'תנועה פועלת',
@@ -1093,7 +1161,7 @@ window.MelloArt = {
     melloTurn: 'שחקן 1, מלו',
     sunnyTurn: 'שחקן 2, סאני',
     bothTurn: 'שני השחקנים',
-    places: ['לונדון', 'האלפים', 'סהרה', 'קניה', 'טוקיו', 'ניו יורק'],
+    places: ['לונדון', 'האלפים', 'סהרה', 'קניה', 'טוקיו', 'ניו יורק', 'הודו', 'סין', 'הוואי', 'אוסטרליה', 'אנטארקטיקה', 'האמזונס'],
     either: (list) => `${list.slice(0, -1).join(', ')} או ${list[list.length - 1]}`,
     askTotal: (place, n, t, list) => `${place}: רוחב הנהר הוא ${heGroups(n, t)} קרשים. איזו חבילה מתאימה: ${list}?`,
     askBuild: (count, n, t) => `מניחים ${t} קרשים על כל מסגרת מנוקדת. הונחו ${count} מתוך ${n} קבוצות.`,
@@ -1494,7 +1562,8 @@ window.MelloArt = {
     $('reset').textContent = state.cleared ? T.undoClear : T.clear;
   }
 
-  $('form').addEventListener('submit', (event) => {
+  // Listens to the button, not the form: Enter presses it too, and some hosted pages block form submission.
+  $('submit').addEventListener('click', (event) => {
     event.preventDefault();
     if (state.done) {
       nextQuestion();
@@ -1673,7 +1742,7 @@ window.MelloArt = {
     }
     startTest(M.buildTest(quiz.tables, Number(document.querySelector('input[name="test-count"]:checked').value)));
   });
-  $('test-form').addEventListener('submit', (event) => {
+  $('test-next').addEventListener('click', (event) => { // Enter presses it too, as in practice
     event.preventDefault();
     const typed = $('test-answer').value;
     const parsed = M.parseAnswer(typed);
@@ -1716,9 +1785,21 @@ window.MelloArt = {
     { icon: '🦁', sky: '#fde3bd', hill: '#d9bd7c', land: '#b5a04f' },
     { icon: '🗼', sky: '#f7dcea', hill: '#d9b6cf', land: '#86b37a' },
     { icon: '🗽', sky: '#cfeaf0', hill: '#a3c8d3', land: '#8fae86' },
+    { icon: '🐘', sky: '#fdeccb', hill: '#eac48f', land: '#9db35a' },
+    { icon: '🐼', sky: '#dcefe2', hill: '#a9cfb8', land: '#6fa56b' },
+    { icon: '🌋', sky: '#cdeefa', hill: '#93cbc1', land: '#5f9f6a' },
+    { icon: '🦘', sky: '#fde3cd', hill: '#e0a77e', land: '#c77a4a' },
+    { icon: '🐧', sky: '#dff1fb', hill: '#bcd5e8', land: '#eef6fb' },
+    { icon: '🦜', sky: '#dff0d2', hill: '#a2c992', land: '#4f8f4a' },
   ];
+  const ROUTES = { // which places each journey visits, in order
+    short: [0, 1, 2, 3, 4, 5],
+    long: [0, 1, 2, 3, 6, 7, 4, 8, 5],
+    grand: [0, 1, 2, 3, 6, 7, 4, 8, 9, 10, 11, 5],
+  };
   const LAND = 600; // ground before each river
   const PLANK = 16;
+  const WIDE = 480; // bigger rivers use narrower planks, so none is wider than this
   const VIEW = 320; // height of the scene in its own units
   const GROUND = 255;
   const BUNDLES = [370, 450, 530]; // from the start of each stop
@@ -1733,14 +1814,19 @@ window.MelloArt = {
   let together = false;
   let walking = !calm(); // calmer step-by-step version first when less motion is asked for
 
+  let journey = 'short';
+
   function newTrip() {
-    const stops = M.planTrip();
+    const stops = M.planTrip(journey);
     let x = 0;
-    stops.forEach((stop) => {
-      Object.assign(stop, { x, river: x + LAND, end: x + LAND + M.product(stop.fact) * PLANK, bridge: M.newRiver(stop.fact) });
+    stops.forEach((stop, i) => {
+      const total = M.product(stop.fact);
+      const plank = Math.min(PLANK, WIDE / total);
+      const river = x + LAND;
+      Object.assign(stop, { place: ROUTES[journey][i], x, plank, river, end: river + total * plank, bridge: M.newRiver(stop.fact) });
       x = stop.end;
     });
-    trip = { stops, at: 0, stars: new Set(), hint: false, message: null, wrong: null, builtAt: 0, done: false };
+    trip = { journey, stops, at: 0, stars: new Set(), hint: false, message: null, wrong: null, builtAt: 0, done: false };
     placePlayers();
   }
 
@@ -1755,7 +1841,7 @@ window.MelloArt = {
     const { n, t } = stop.fact;
     stop.bridge = M.chooseBundle(stop.bridge, stop.fact, value, together);
     if (stop.bridge.phase === 'choose') {
-      const miss = M.explainMiss(stop.fact, value);
+      const miss = M.explainBundle(stop.fact, value);
       trip.wrong = { value, at: performance.now() };
       tell('note', (T_) => T_.miss[miss.kind](miss));
     } else {
@@ -1798,7 +1884,8 @@ window.MelloArt = {
     if (here().bridge.phase !== 'choose') return;
     trip.hint = true;
     const { n, t } = here().fact;
-    tell('note', (T_) => `${T_.hintSum(n, t, '?')} ${T_.tip.oneMore(n, t)}`);
+    const hint = M.bridgeHint(here().fact);
+    tell('note', (T_) => `${n > 5 ? '' : `${T_.hintSum(n, t, '?')} `}${T_.bridgeTip[hint.kind](hint)}`);
     drawTrip();
   }
 
@@ -1868,7 +1955,7 @@ window.MelloArt = {
   function drawTrip() {
     const stop = here();
     const { fact: { n, t }, bridge, options } = stop;
-    const place = T.places[trip.at];
+    const place = T.places[stop.place];
     const count = M.laidCount(bridge);
     const last = trip.at === trip.stops.length - 1;
     const doing = !trip.done;
@@ -1921,14 +2008,14 @@ window.MelloArt = {
     $('step-cross').textContent = last ? T.goHome : T.goOn;
 
     $('trip-end').hidden = doing;
+    $('trip-longer').hidden = trip.journey === 'grand';
     $('trip-end-text').textContent = T.tripDone(trip.stops.length, trip.stars.size, together);
     const visited = trip.stops.filter((s) => s.bridge.phase === 'cross');
     $('visited-none').hidden = visited.length > 0;
     $('visited').replaceChildren(...visited.map((s) => {
-      const i = trip.stops.indexOf(s);
-      const icon = el('span', { textContent: PLACES[i].icon });
+      const icon = el('span', { textContent: PLACES[s.place].icon });
       icon.setAttribute('aria-hidden', 'true');
-      return el('li', {}, icon, ` ${T.places[i]}: ${T.equation(s.fact.n, s.fact.t)}`);
+      return el('li', {}, icon, ` ${T.places[s.place]}: ${T.equation(s.fact.n, s.fact.t)}`);
     }));
     pose('step-mello', bridge.phase === 'cross' ? 'dance' : trip.hint ? 'balloon' : 'idle');
     pose('end-mello', 'dance');
@@ -1966,11 +2053,33 @@ window.MelloArt = {
       restart();
       return;
     }
+    bringBack();
+  });
+
+  function bringBack() {
     trip = oldTrip;
     oldTrip = null;
+    journey = trip.journey;
+    if (!together && here().bridge.phase === 'build') here().bridge = M.fullBridge(here().bridge);
+    showJourney();
     placePlayers();
     drawTrip();
-  });
+  }
+  const showJourney = () => document.querySelectorAll('input[name="journey"]').forEach((input) => { input.checked = input.value === journey; });
+  document.querySelectorAll('input[name="journey"]').forEach((input) => input.addEventListener('change', () => {
+    const begun = !trip.done && (trip.at > 0 || here().bridge.phase !== 'choose');
+    journey = input.value;
+    if (begun) restart();
+    else if (oldTrip && oldTrip.journey === journey) { // changed their mind: nothing is lost
+      bringBack();
+      tell('note', (T_) => T_.broughtBack);
+      drawTrip();
+    } else {
+      newTrip();
+      if (oldTrip) tell('note', (T_) => T_.restarted);
+      drawTrip();
+    }
+  }));
 
   /* Pausing freezes the scene and sets everything but the pause panel aside. Music is separate. */
   function setPaused(on) {
@@ -2001,11 +2110,17 @@ window.MelloArt = {
       setPaused(!paused);
     }
   });
-  $('trip-again').addEventListener('click', () => {
+  function setOff() {
     oldTrip = null;
     newTrip();
     drawTrip();
     (walking ? $('stage') : $('step-choices').firstChild).focus();
+  }
+  $('trip-again').addEventListener('click', setOff);
+  $('trip-longer').addEventListener('click', () => {
+    journey = { short: 'long', long: 'grand' }[trip.journey];
+    showJourney();
+    setOff();
   });
   document.querySelectorAll('input[name="players"]').forEach((input) => input.addEventListener('change', () => {
     together = input.value === 'two';
@@ -2056,7 +2171,7 @@ window.MelloArt = {
   function floorAt(x) {
     const stop = trip.stops.find((s) => x > s.river && x < s.end);
     if (!stop) return GROUND;
-    const slot = Math.floor((x - stop.river) / (stop.fact.t * PLANK));
+    const slot = Math.floor((x - stop.river) / (stop.fact.t * stop.plank));
     return stop.bridge.laid[slot] ? GROUND : null;
   }
 
@@ -2169,16 +2284,16 @@ window.MelloArt = {
   function sunnyAction() {
     const stop = here();
     if (stop.bridge.phase === 'choose') showTripHint();
-    else if (stop.bridge.phase === 'build') lay(Math.floor((sunny.x - stop.river) / (stop.fact.t * PLANK)));
+    else if (stop.bridge.phase === 'build') lay(Math.floor((sunny.x - stop.river) / (stop.fact.t * stop.plank)));
   }
 
-  function planks(x, y, count, colour) {
+  function planks(x, y, count, colour, plank) {
     pen.fillStyle = colour;
     pen.strokeStyle = '#1e2440';
-    pen.lineWidth = 1.5;
+    pen.lineWidth = Math.min(1.5, plank * 0.2);
     for (let i = 0; i < count; i++) {
-      pen.fillRect(x + i * PLANK, y, PLANK, 14);
-      pen.strokeRect(x + i * PLANK, y, PLANK, 14);
+      pen.fillRect(x + i * plank, y, plank, 14);
+      pen.strokeRect(x + i * plank, y, plank, 14);
     }
   }
   function words(text, x, y, size, colour = '#1e2440', back = null) {
@@ -2254,7 +2369,7 @@ window.MelloArt = {
     const aim = clamp(target - width / 2, 0, end - width);
     camera = camera === null || still ? aim : camera + (aim - camera) * 0.14;
 
-    const place = PLACES[trip.at];
+    const place = PLACES[stop.place];
     pen.fillStyle = place.sky;
     pen.fillRect(0, 0, width, VIEW);
     pen.fillStyle = place.hill;
@@ -2278,17 +2393,17 @@ window.MelloArt = {
       const from = i ? s.x : -300;
       pen.fillStyle = '#7a5233';
       pen.fillRect(from, GROUND, s.river - from, VIEW);
-      pen.fillStyle = PLACES[i].land;
+      pen.fillStyle = PLACES[s.place].land;
       pen.fillRect(from, GROUND, s.river - from, 14);
       pen.fillStyle = '#000';
       pen.font = '76px sans-serif';
       pen.textAlign = 'center';
       pen.textBaseline = 'alphabetic';
-      pen.fillText(PLACES[i].icon, s.x + 58, GROUND - 6);
+      pen.fillText(PLACES[s.place].icon, s.x + 58, GROUND - 6);
       LEDGES.forEach((l) => {
         pen.fillStyle = '#7a5233';
         pen.fillRect(s.x + l.x, l.y, l.w, 12);
-        pen.fillStyle = PLACES[i].land;
+        pen.fillStyle = PLACES[s.place].land;
         pen.fillRect(s.x + l.x, l.y, l.w, 6);
       });
       STARS.forEach(([dx, y], j) => {
@@ -2302,20 +2417,22 @@ window.MelloArt = {
       // The clue cloud: a question mark until Mello floats up, then n rows of t dots
       if (!s.clue || s === stop) {
         const cx = s.x + CLOUD.x;
-        const wide = s.clue ? Math.max(30, t * 5 + 12) : 26;
-        const high = s.clue ? Math.max(17, n * 5 + 8) : 17;
+        const gap = Math.min(10, 78 / n); // closer dots when there are many rows
+        const wide = s.clue ? Math.max(30, (t * gap) / 2 + 12) : 26;
+        const high = s.clue ? Math.max(17, (n * gap) / 2 + 8) : 17;
+        const cy = Math.max(CLOUD.y, high + 4);
         pen.fillStyle = '#fff';
         [[0, 0, 1, 1], [-0.65, 5, 0.5, 0.65], [0.65, 5, 0.5, 0.65]].forEach(([dx, dy, w, h]) => {
           pen.beginPath();
-          pen.ellipse(cx + wide * dx, CLOUD.y + dy, wide * w, high * h, 0, 0, Math.PI * 2);
+          pen.ellipse(cx + wide * dx, cy + dy, wide * w, high * h, 0, 0, Math.PI * 2);
           pen.fill();
         });
-        if (!s.clue) words('?', cx, CLOUD.y + 1, 22);
+        if (!s.clue) words('?', cx, cy + 1, 22);
         else {
           pen.fillStyle = '#5b3fa0';
           for (let r = 0; r < n; r++) for (let c = 0; c < t; c++) {
             pen.beginPath();
-            pen.arc(cx + (c - (t - 1) / 2) * 10, CLOUD.y + (r - (n - 1) / 2) * 10, 3.6, 0, 7);
+            pen.arc(cx + (c - (t - 1) / 2) * gap, cy + (r - (n - 1) / 2) * gap, gap * 0.36, 0, 7);
             pen.fill();
           }
         }
@@ -2325,19 +2442,21 @@ window.MelloArt = {
       const colour = rodColour(t);
       const quick = still || s !== stop || together;
       laid.forEach((order, g) => {
-        const x = s.river + g * t * PLANK;
-        const shown = order ? (quick ? t : clamp(Math.floor((now - trip.builtAt) / 70) - g * t, 0, t)) : 0;
+        const span = t * s.plank;
+        const x = s.river + g * span;
+        const shown = order ? (quick ? t : clamp(Math.floor((now - trip.builtAt) / Math.min(70, 1600 / total)) - g * t, 0, t)) : 0;
         pen.setLineDash([5, 4]);
         pen.strokeStyle = '#1e2440';
         pen.lineWidth = 2;
-        pen.strokeRect(x + 2, GROUND - 1, t * PLANK - 4, 16);
+        pen.strokeRect(x + 2, GROUND - 1, span - 4, 16);
         pen.setLineDash([]);
-        if (!shown) for (let p = 1; p < t; p++) pen.strokeRect(x + p * PLANK, GROUND + 4, 0.01, 6);
-        planks(x, GROUND, shown, colour);
+        pen.lineWidth = Math.min(2, s.plank * 0.25);
+        if (!shown) for (let p = 1; p < t; p++) pen.strokeRect(x + p * s.plank, GROUND + 4, 0.01, 6);
+        planks(x, GROUND, shown, colour, s.plank);
         const label = shown === t ? order * t : trip.hint && s === stop && g < n - 1 ? (g + 1) * t : null;
-        if (label) words(String(label), x + (t * PLANK) / 2, GROUND + 34, 17, '#fff', '#1e2440');
+        if (label) words(String(label), x + span / 2, GROUND + 34, Math.min(17, span * (label > 99 ? 0.33 : 0.55)), '#fff', '#1e2440');
       });
-      words(phase === 'cross' ? `${n} × ${t} = ${total}` : `${n} × ${t}`, s.river + (total * PLANK) / 2, GROUND - 105, 24, '#1e2440', 'rgba(255,255,255,.88)');
+      words(phase === 'cross' ? `${n} × ${t} = ${total}` : `${n} × ${t}`, (s.river + s.end) / 2, GROUND - 105, 24, '#1e2440', 'rgba(255,255,255,.88)');
 
       if (s === stop && phase === 'choose') {
         words(`${n} × ${t} = ?`, s.x + BUNDLES[1], 78, 22, '#1e2440', 'rgba(255,255,255,.88)');
@@ -2350,14 +2469,14 @@ window.MelloArt = {
           pen.roundRect(x - 27, BUNDLE_BOTTOM - 46, 54, 46, 6);
           pen.fill();
           pen.stroke();
-          words(String(s.options[b]), x, BUNDLE_BOTTOM - 23, 22, '#1e2440', '#fff');
+          words(String(s.options[b]), x, BUNDLE_BOTTOM - 23, s.options[b] > 99 ? 18 : 22, '#1e2440', '#fff');
         });
         // What the chosen bundle would build, shown for a moment
         if (trip.wrong && now - trip.wrong.at < 3500) {
           pen.globalAlpha = 0.6;
-          planks(s.river, GROUND - 18, trip.wrong.value, colour);
+          planks(s.river, GROUND - 18, trip.wrong.value, colour, s.plank);
           pen.globalAlpha = 1;
-          words(String(trip.wrong.value), s.river + (trip.wrong.value * PLANK) / 2, GROUND - 32, 17, '#1e2440', '#fff1c7');
+          words(String(trip.wrong.value), s.river + (trip.wrong.value * s.plank) / 2, GROUND - 32, 17, '#1e2440', '#fff1c7');
         }
       }
     });
@@ -2384,7 +2503,7 @@ window.MelloArt = {
       pen.scale(sunny.facing, 1);
       drawSunny(still ? 0 : Math.sin(now / 70));
       pen.restore();
-      if (building) planks(sunny.x - (stop.fact.t * PLANK) / 2, 106, stop.fact.t, rodColour(stop.fact.t));
+      if (building) planks(sunny.x - (stop.fact.t * stop.plank) / 2, 106, stop.fact.t, rodColour(stop.fact.t), stop.plank);
     }
     pen.restore();
   }
