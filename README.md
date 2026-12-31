@@ -81,7 +81,7 @@ A file on your computer is **not a web link**. An address that starts with `file
 
 The website is published from the public GitHub repository [SofterHello/multiplication-practice](https://github.com/SofterHello/multiplication-practice). Read "Mello artwork" below before sharing it widely.
 
-**Update the website.** Changing `index.html` on your computer does not change the website. Upload the new `index.html` to the `main` branch of that repository, replacing the old one. The website then updates by itself, usually within a minute or two.
+**Update the website.** Changing `index.html` on your computer does not change the website. Upload the new `index.html` to the `main` branch of that repository, replacing the old one. The website then updates by itself, usually within a minute or two. Replace `static-host/index.html` with the same file too: the website doesn't use it, but one of the tests checks that the two match.
 
 **Take the website down.** In the repository on GitHub, open **Settings**, then **Pages**, and choose **Unpublish site** from the menu beside the site's address. The next change to `main` would publish it again. The files stay visible in the repository while it is public.
 
@@ -104,7 +104,7 @@ The idle, run, jump, balloon and dance sprites are copied unchanged from `games/
 
 ## Test it
 
-The app needs no tools. The tests are in the original project folder, not in the GitHub repository. If you have that folder and Node.js, you can check the maths, scoring, game rules and wording with:
+The app needs no tools. If you have Node.js, you can check the maths, scoring, game rules and wording with:
 
 ```bash
 node --test tests/*.test.js

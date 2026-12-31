@@ -1,0 +1,2715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Blocks every network request: the page can only use what is inside this file. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Practise the 0 to 12 multiplication tables at your own pace.">
+<title>Multiplication practice</title>
+<meta name="claude:search" content="A calm, untimed times tables app in English and Hebrew, covering 0 to 12. Practise with picture hints, take a short self-test, look up any answer in the full table, or play a gentle platform game in which Mello, a lavender pixel-art bunny, travels the world and builds bridges by solving multiplications. Works for one player or two sharing a device, with keyboard or touch. Also known as a multiplication game, maths practice or לוח הכפל.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23d8352a' d='M1 2h5v3H1z'/%3E%3Cpath fill='%23b0489b' d='M1 6h10v3H1z'/%3E%3Cpath fill='%231f5fbf' d='M1 10h14v3H1z'/%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light;
+  --ink: #1e2440;
+  --ink-soft: #4a5170;
+  --page: #e9eef4;
+  --paper: #ffffff;
+  --line: #747c98;
+  --line-soft: #cbd3e0;
+  --focus: #0b57d0;
+  --yes: #dff3e2;
+  --note: #fff1c7;
+  /* Counting-rod colours, one per number. Always paired with an ink outline. */
+  --r0: #ffffff; --r1: #ffffff; --r2: #d8352a; --r3: #7cc242; --r4: #b0489b;
+  --r5: #f6c915; --r6: #1f7a3d; --r7: #2b2b2b; --r8: #8a5a33; --r9: #1f5fbf;
+  --r10: #f08019; --r11: #1fa3a3; --r12: #d96c8a;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
+body {
+  margin: 0; background: var(--page); color: var(--ink);
+  font: 1.0625rem/1.5 "Avenir Next", Avenir, "Segoe UI", "Trebuchet MS", "Noto Sans", "Arial Hebrew", "Noto Sans Hebrew", sans-serif;
+  font-variant-numeric: tabular-nums lining-nums;
+}
+[hidden] { display: none !important; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 1.375rem; line-height: 1.2; font-weight: 700; }
+h2 { font-size: 1.25rem; line-height: 1.3; font-weight: 700; }
+.soft { color: var(--ink-soft); }
+.sr {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+.wrap { max-width: 70rem; margin: 0 auto; padding: 1rem; }
+
+/* Controls */
+button, select, input { font: inherit; color: inherit; }
+.btn {
+  min-height: 3rem; padding: .625rem 1.25rem; border: 2px solid var(--ink); border-radius: .5rem;
+  background: var(--paper); font-weight: 600; cursor: pointer; touch-action: manipulation;
+}
+.btn:hover { background: #e3e9f3; }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.main { background: var(--ink); color: #fff; }
+.btn.main:hover { background: #38416b; }
+.btn.quiet { border-color: var(--line); }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+.top { display: flex; flex-wrap: wrap; gap: .75rem 2rem; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+.views, .langs { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
+.views .btn { border-color: transparent; background: transparent; }
+.views .btn:hover { background: #d7dfea; }
+.views .btn[aria-current] { background: var(--paper); border-color: var(--ink); }
+.views { flex: 1 0 auto; max-width: 100%; }
+.views[hidden] { display: none; }
+.langs { gap: 0; }
+.langs .btn { padding-inline: .875rem; border-color: var(--line); border-radius: 0; font-weight: 500; }
+.langs .btn:first-child { border-start-start-radius: .5rem; border-end-start-radius: .5rem; }
+.langs .btn:last-child { border-start-end-radius: .5rem; border-end-end-radius: .5rem; border-inline-start: 0; }
+.langs .btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+.langs .btn:focus-visible { position: relative; z-index: 1; }
+
+/* Practice layout */
+.practice { display: grid; gap: 1.75rem; }
+.stage { background: var(--paper); border-radius: .75rem; padding: 1.25rem 1rem 1.5rem; min-width: 0; }
+.stage-head { display: flex; flex-wrap: wrap; gap: .25rem 1rem; justify-content: space-between; align-items: center; }
+.jump { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--ink); text-underline-offset: .2em; }
+.ask { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin: .75rem 0; }
+/* Sums read left to right in every language. */
+[dir="rtl"] .ask { direction: ltr; justify-content: flex-end; }
+.ask label { font-size: clamp(2.75rem, 13vw, 5.5rem); line-height: 1.1; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+.ask input {
+  width: 3.6ch; padding: 0 .1em; text-align: center; font-size: clamp(2.75rem, 13vw, 5.5rem); line-height: 1.2; font-weight: 700;
+  border: 3px solid var(--ink); border-radius: .5rem; background: #fff;
+}
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; }
+.feedback { margin-top: 1rem; min-height: 3.5rem; }
+.feedback p { padding: .75rem 1rem; border-radius: .5rem; max-width: 38rem; overflow-wrap: anywhere; }
+.feedback .yes { background: var(--yes); }
+.feedback .note { background: var(--note); }
+
+/* Hint: one rod per group, with the running total beside it */
+.hint { margin-top: 1rem; }
+.hint-sum { margin: .25rem 0 1rem; overflow-wrap: anywhere; }
+.rods { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .25rem; }
+.rods li { display: flex; gap: .75rem; align-items: center; }
+.rod { display: flex; height: 1.625rem; width: calc(min(27rem, 100% - 3.25rem) * var(--n) / 12); }
+.rod i { flex: 1; background: var(--rod); border: 1.5px solid var(--ink); border-inline-end-width: 0; }
+.rod i:last-child { border-inline-end-width: 1.5px; }
+.rod.dark i + i { border-inline-start-color: rgba(255, 255, 255, .75); }
+.rod b { flex: 1; border: 1.5px dashed var(--line); font-weight: 400; font-size: .875rem; line-height: 1.4; text-align: center; }
+.rods .total { min-width: 2.5rem; font-weight: 700; }
+.rods li.latest .total { background: var(--ink); color: #fff; border-radius: .25rem; text-align: center; }
+.hint .btn { margin-top: 1rem; }
+
+/* Table chooser */
+.choose { border: 0; padding: 0; margin: 0; min-width: 0; }
+.choose legend { padding: 0; }
+.mode { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .5rem 0 .75rem; }
+.mode label { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; cursor: pointer; }
+.mode input { width: 1.375rem; height: 1.375rem; margin: 0; accent-color: var(--ink); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(3.5rem, 1fr)); gap: .5rem; }
+.tile { position: relative; display: block; cursor: pointer; touch-action: manipulation; }
+.tile input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.tile span {
+  display: grid; grid-template-rows: 1fr .625rem; gap: .25rem; min-height: 3.5rem; padding: .375rem .5rem .5rem;
+  border: 2px solid var(--line); border-radius: .5rem; background: var(--paper); text-align: center; font-weight: 700; font-size: 1.125rem;
+}
+.tile span::after { content: ""; width: calc(var(--n) / 12 * 100%); background: var(--rod); border: 1.5px solid var(--ink); }
+.tile.zero span::after { border: 0; }
+.tile input:hover + span { border-color: var(--ink); }
+.tile input:checked + span { border-color: var(--ink); background: #ccd8ee; box-shadow: inset 0 0 0 2px var(--ink); }
+.tile input:checked + span::before { content: "✓"; position: absolute; top: .125rem; inset-inline-end: .375rem; font-size: .8125rem; }
+.tile input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* Progress */
+.progress dl { margin: .5rem 0 .75rem; }
+.progress dl div { display: flex; justify-content: space-between; gap: 1rem; padding: .375rem 0; border-bottom: 1px solid var(--line-soft); }
+.progress dd { margin: 0; font-weight: 700; }
+.revisit { list-style: none; display: flex; flex-wrap: wrap; gap: .375rem; padding: 0; margin: .5rem 0; }
+.revisit li { background: var(--paper); border: 1px solid var(--line); border-radius: .375rem; padding: .125rem .5rem; white-space: nowrap; }
+.progress .btn { margin-top: .75rem; }
+
+/* Reference table */
+.ref-head { display: flex; flex-wrap: wrap; gap: .75rem 2rem; align-items: end; justify-content: space-between; margin-bottom: 1rem; }
+.ref-head label { display: grid; gap: .25rem; font-weight: 600; }
+select { min-height: 3rem; padding: .5rem .75rem; border: 2px solid var(--ink); border-radius: .5rem; background: var(--paper); max-width: 100%; }
+.readout { font-size: 1.75rem; line-height: 1.2; font-weight: 700; }
+.scroller { overflow: auto; max-height: 80vh; max-width: 100%; width: fit-content; background: var(--paper); border-radius: .5rem; scroll-padding: 3.25rem 0 0 3.25rem; }
+.grid { border-collapse: separate; border-spacing: 0; }
+.grid th, .grid td { width: 3.25rem; min-width: 2.875rem; height: 2.875rem; padding: 0; text-align: center; border: solid var(--line-soft); border-width: 0 1px 1px 0; }
+.grid th { position: sticky; background: #d7dfea; font-weight: 700; z-index: 1; }
+.grid thead th { top: 0; }
+.grid tbody th { left: 0; }
+.grid thead th:first-child { left: 0; z-index: 2; }
+.grid td { cursor: pointer; }
+.grid td:hover { background: #eef2f8; }
+.grid td.area { background: #dbe7fb; }
+.grid td[aria-selected="true"] { background: var(--ink); color: #fff; font-weight: 700; }
+.grid td:focus-visible { outline-offset: -4px; outline-color: #0b57d0; box-shadow: inset 0 0 0 4px #fff; }
+.grid td[aria-selected="true"]:focus-visible { outline-color: #ffd84d; box-shadow: none; }
+.facts { list-style: none; margin: 0; padding: .5rem 1rem; background: var(--paper); border-radius: .5rem; max-width: 24rem; font-size: 1.25rem; }
+.facts li { padding: .375rem 0; border-bottom: 1px solid var(--line-soft); }
+.facts li:last-child { border: 0; }
+.ref-note { margin-top: .75rem; max-width: 40rem; }
+/* Self-test */
+.test { max-width: 46rem; min-height: 0; margin-inline: auto; }
+.test-intro { margin: .25rem 0 1.25rem; max-width: 38rem; }
+.test .choose + .choose { margin-top: 1.25rem; }
+.test legend { font-weight: 700; font-size: 1.125rem; }
+.test-step { font-weight: 600; }
+.test .actions + .actions { margin-top: .75rem; }
+.score { font-size: clamp(1.75rem, 7vw, 2.5rem); line-height: 1.2; }
+.review { list-style: none; margin: .5rem 0 1.5rem; padding: 0; }
+.review li { padding: .75rem 0; border-bottom: 1px solid var(--line-soft); }
+.review strong { font-size: 1.375rem; }
+.review .given { margin-inline-start: 1rem; }
+.known { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin: .5rem 0 0; padding: 0; }
+.test h3 { margin-top: 1.5rem; }
+
+/* Mello's World Adventure */
+.game { max-width: 60rem; margin-inline: auto; }
+.how { max-width: 44rem; margin-top: 1.5rem; }
+.how p { margin-top: .375rem; }
+.game-options { display: flex; flex-wrap: wrap; gap: 0 2.5rem; margin-top: .5rem; }
+.game-options .mode { margin: 0; }
+.how .shared-note { margin: .625rem 0; padding-inline-start: .875rem; border-inline-start: 4px solid #8a6fc9; }
+.trip-talk { display: flex; flex-wrap: wrap; gap: .5rem 1.5rem; align-items: center; justify-content: space-between; margin-top: .5rem; }
+.trip-talk > div { flex: 1 1 14rem; }
+.trip-ask { font-size: 1.125rem; font-weight: 600; }
+.who { font-weight: 700; color: #5b3fa0; }
+.game .feedback { margin: .375rem 0 .5rem; min-height: 3.125rem; }
+.game .feedback p { max-width: none; }
+.scene { height: clamp(13rem, min(85vw, 60vh), 27rem); border-radius: .75rem; background: #cfe3f5; }
+.scene canvas { display: block; width: 100%; height: 100%; border-radius: inherit; touch-action: manipulation; }
+.pads { display: flex; gap: 1rem; margin-top: .75rem; direction: ltr; }
+.pad { flex: 1; min-width: 0; display: grid; grid-template-columns: 1fr 1fr 2fr; gap: .5rem; max-width: 30rem; margin-inline: auto; }
+.pad .btn { min-height: 4rem; padding: .25rem; font-size: 1.5rem; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.pad .btn.act { font-size: 1.125rem; }
+.pad .btn:active { transform: translateY(2px); }
+.pad-name { grid-column: 1 / -1; font-weight: 700; text-align: center; border-radius: .375rem; }
+.pad-name.mello { background: #dccff5; }
+.pad-name.sunny { background: #ffe58f; }
+.steps { background: var(--paper); border-radius: .75rem; padding: 1rem; }
+.steps .actions { margin-top: 0; }
+canvas.mello { flex: none; display: block; width: 6rem; height: 6rem; image-rendering: pixelated; }
+.beside { display: flex; align-items: flex-end; justify-content: space-between; gap: .5rem; }
+.beside .mello { margin-bottom: -.375rem; }
+.sound { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+#music-feedback { display: contents; }
+#music-status:not(:empty), #music-help { flex-basis: 100%; max-width: 42rem; }
+#music-status:empty { position: absolute; }
+#music-help summary { cursor: pointer; text-decoration: underline; padding-block: .5rem; }
+.sound .btn { border-color: var(--line); padding-inline: .875rem; }
+.sound label { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
+.sound input { width: 7rem; height: 2.75rem; accent-color: var(--ink); }
+.menu { max-width: 60rem; margin-inline: auto; }
+.menu-top { display: flex; align-items: flex-end; gap: 1rem; }
+.menu-top h2 { margin-bottom: 1rem; }
+#menu-mello { width: 8rem; height: 8rem; }
+.menu-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: .75rem; }
+.menu-list button { font: inherit; color: inherit; text-align: start; background: var(--paper); border: 2px solid var(--ink); border-radius: .75rem; padding: 1rem 1.25rem; min-height: 5.5rem; cursor: pointer; }
+.menu-list button:hover { background: #e6dcf8; }
+.menu-list b { display: block; font-size: 1.25rem; }
+#menu-game { background: #e6dcf8; }
+#menu-game:hover { background: #d8c9f3; }
+/* The pause panel covers the scene and its controls, and grows them if it needs more room */
+.arena { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+.arena > * { grid-area: 1 / 1; min-width: 0; }
+.arena > .pause { z-index: 1; justify-self: end; align-self: start; margin: .5rem; }
+.arena > .steps { padding-top: 3.75rem; }
+.paused { z-index: 2; background: rgba(255, 255, 255, .94); border: 2px solid var(--ink); border-radius: .75rem; padding: 1rem; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: .5rem; }
+.paused[hidden] { display: none; }
+.paused > * { width: min(100%, 18rem); margin: 0 auto; }
+.paused h3 { text-align: center; font-size: 1.375rem; }
+[inert] { opacity: .5; }
+.btn[aria-checked="true"] { background: #ccd8ee; }
+.lesson { background: var(--paper); border: 2px solid #8a6fc9; border-radius: .75rem; padding: .75rem 1rem; margin: .5rem 0; }
+.lesson dl { margin: .25rem 0 .625rem; display: grid; grid-template-columns: auto 1fr; gap: .125rem .75rem; }
+.lesson dt { font-weight: 600; }
+.lesson dd { margin: 0; }
+.lesson .actions { margin: 0; align-items: center; }
+@media (pointer: coarse) { .lesson .keys-line { display: none; } .lesson { min-height: 11.5rem; } }
+@media (max-width: 40rem) { .lesson .btn { padding-inline: .75rem; } .lesson .actions { gap: .375rem; } }
+/* While the tutorial is open the scene gives up some height, so instructions and controls share the screen */
+@media (min-height: 40rem) {
+  .learning .scene { height: clamp(10.5rem, min(85vw, 60vh, 100vh - 25rem), 27rem); }
+  @media (max-width: 40rem) { .learning .scene { height: clamp(10.5rem, min(85vw, 60vh, 100vh - 36rem), 27rem); } }
+}
+.lesson-done { color: #17602c; font-weight: 700; }
+.rod.open i { background: transparent; border-style: dashed; border-color: var(--line); }
+.trip-end { background: var(--yes); border-radius: .75rem; padding: 1.25rem; margin-top: 1rem; }
+.trip-end h2 { font-size: 1.75rem; }
+.trip-end .btn { margin-top: 1rem; }
+.visited-box { margin-top: 1.5rem; }
+.visited { list-style: none; margin: .375rem 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
+.visited-box .btn { margin-top: .5rem; }
+
+.foot { margin-top: 2rem; font-size: .9375rem; }
+noscript p { padding: 1rem; background: var(--note); }
+
+/* Two players on a narrow screen: movement above, action below, one side each */
+@media (max-width: 42rem) {
+  .game .feedback { min-height: 4.75rem; } /* room for two lines, so the scene stays put */
+  .trip-ask { min-height: 4.5em; }
+  .views .btn:not(#nav-menu, [aria-current]) { display: none; } /* the main menu has the rest */
+  .arena > .pause { padding: .625rem .875rem; }
+  .pause-word { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .duo .pads { gap: .75rem; }
+  .duo .pad { grid-template-columns: 1fr 1fr; }
+  .duo .act { grid-column: 1 / -1; }
+}
+@media (min-width: 42rem) { #practice-mello { width: 8rem; height: 8rem; } }
+@media (min-width: 56rem) {
+  .wrap { padding: 1.5rem 2rem; }
+  .practice { grid-template-columns: minmax(0, 1fr) 20rem; grid-template-rows: auto 1fr; gap: 1.75rem 2.5rem; }
+  .stage { grid-row: 1 / 3; padding: 2rem 2.25rem; min-height: 36rem; }
+  .jump { display: none; }
+}
+/* The page adds "calm" when the device or the motion switch asks for less movement. */
+html.calm { scroll-behavior: auto; }
+html:not(.calm) .rods.grow li { animation: place .28s ease-out both; animation-delay: calc(var(--i) * 60ms); }
+[dir="rtl"] .rods { --from: 1rem; }
+@keyframes place { from { opacity: 0; transform: translateX(var(--from, -1rem)); } }
+@media (min-width: 120rem) { html { font-size: 125%; } }
+@media (forced-colors: active) {
+  .rod i, .tile span::after { forced-color-adjust: none; }
+  .tile input:checked + span, .grid td[aria-selected="true"], .btn[aria-current], .btn[aria-pressed="true"] { outline: 3px solid Highlight; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1 data-t="title">Multiplication practice</h1>
+    <div class="langs" role="group" aria-label="Language" data-t-label="language">
+      <button class="btn" type="button" id="lang-en" lang="en">English</button><button class="btn" type="button" id="lang-he" lang="he">עברית</button>
+    </div>
+    <div class="sound">
+      <button class="btn music" type="button" id="music" aria-describedby="music-status"></button>
+      <label id="volume-box" hidden><span data-t="volume"></span> <input type="range" id="volume" min="0" max="100" value="50" step="5"></label>
+      <button class="btn" type="button" id="motion" role="switch" aria-checked="true"></button>
+    </div>
+    <div id="music-feedback">
+      <div id="music-status" role="status" aria-live="polite" aria-atomic="true"></div>
+      <details id="music-help" hidden>
+        <summary data-t="noSound"></summary>
+        <div data-t="soundHelp"></div>
+      </details>
+    </div>
+    <nav class="views" aria-label="Views" data-t-label="views">
+      <button class="btn" type="button" id="nav-menu" data-t="navMenu"></button>
+      <button class="btn" type="button" id="nav-practice" data-t="navPractice"></button>
+      <button class="btn" type="button" id="nav-game" data-t="navGame"></button>
+      <button class="btn" type="button" id="nav-test" data-t="navTest"></button>
+      <button class="btn" type="button" id="nav-reference" data-t="navTables"></button>
+    </nav>
+  </header>
+  <noscript>
+    <p>This page needs JavaScript. If you opened it from an email or file preview, save the file and open it in a web browser.</p>
+    <p lang="he" dir="rtl">הדף הזה צריך JavaScript. אם פתחתם אותו מתוך הודעה או תצוגה מקדימה, שמרו את הקובץ ופתחו אותו בדפדפן.</p>
+  </noscript>
+
+  <main>
+    <section id="view-menu" class="menu" aria-labelledby="menu-title">
+      <div class="menu-top">
+        <canvas class="mello" id="menu-mello" width="64" height="64" role="img" data-t-label="melloMenu"></canvas>
+        <h2 id="menu-title" data-t="menuTitle"></h2>
+      </div>
+      <div class="menu-list">
+        <button type="button" id="menu-practice"><b data-t="navPractice"></b> <span data-t="menuPractice"></span></button>
+        <button type="button" id="menu-game"><b data-t="navGame"></b> <span data-t="menuGame"></span></button>
+        <button type="button" id="menu-test"><b data-t="navTest"></b> <span data-t="menuTest"></span></button>
+        <button type="button" id="menu-reference"><b data-t="navTables"></b> <span data-t="menuTables"></span></button>
+      </div>
+    </section>
+
+    <div id="view-practice" class="practice" hidden>
+      <section class="stage" aria-labelledby="stage-title">
+        <div class="stage-head">
+          <h2 id="stage-title"></h2>
+          <a class="jump" id="jump" href="#choose" data-t="changeTables"></a>
+        </div>
+        <p id="stage-empty" class="soft" data-t="stageEmpty" hidden></p>
+        <form id="form" novalidate>
+          <div class="ask">
+            <label for="answer"><span id="q-visual" aria-hidden="true"></span><span id="q-spoken" class="sr"></span></label>
+            <input id="answer" name="answer" type="text" inputmode="numeric" autocomplete="off" maxlength="4" enterkeyhint="go" aria-describedby="q-groups">
+          </div>
+          <p id="q-groups" class="soft"></p>
+          <div class="beside">
+            <div class="actions">
+              <button class="btn main" type="submit" id="submit"></button>
+              <button class="btn" type="button" id="hint-btn" aria-expanded="false" aria-controls="hint"></button>
+            </div>
+            <canvas class="mello" id="practice-mello" width="64" height="64" role="img" data-t-label="melloBeside"></canvas>
+          </div>
+        </form>
+        <div id="feedback" class="feedback" role="status"></div>
+        <div id="hint" class="hint" role="group" aria-labelledby="hint-title" hidden>
+          <h3 id="hint-title"></h3>
+          <p id="hint-sum" class="hint-sum"></p>
+          <ol id="rods" class="rods" data-t-label="hintRods"></ol>
+          <p id="hint-tip"></p>
+          <button class="btn quiet" type="button" id="reveal" data-t="reveal"></button>
+        </div>
+        <p id="announce" class="sr" role="status"></p>
+      </section>
+
+      <fieldset class="choose" id="choose" tabindex="-1">
+        <legend><h2 data-t="chooseTitle"></h2></legend>
+        <div class="mode" role="radiogroup" data-t-label="howMany">
+          <label><input type="radio" name="mode" value="one" checked> <span data-t="modeOne"></span></label>
+          <label><input type="radio" name="mode" value="mixed"> <span data-t="modeMixed"></span></label>
+        </div>
+        <div id="tiles" class="tiles"></div>
+        <div class="actions" id="mix-actions" hidden>
+          <button class="btn quiet" type="button" id="pick-all" data-t="pickAll"></button>
+          <button class="btn quiet" type="button" id="pick-none" data-t="pickNone"></button>
+        </div>
+      </fieldset>
+
+      <section class="progress" aria-labelledby="progress-title">
+        <h2 id="progress-title" data-t="progressTitle"></h2>
+        <p id="progress-empty" class="soft" data-t="progressEmpty"></p>
+        <div id="progress-body" hidden>
+          <dl>
+            <div><dt data-t="solved"></dt><dd id="p-solved"></dd></div>
+            <div><dt data-t="unaided"></dt><dd id="p-unaided"></dd></div>
+          </dl>
+          <div id="revisit-box">
+            <h3 data-t="revisitTitle"></h3>
+            <ul id="revisit" class="revisit"></ul>
+            <p class="soft" data-t="revisitNote"></p>
+          </div>
+        </div>
+        <button class="btn quiet" type="button" id="reset" hidden></button>
+      </section>
+    </div>
+
+    <section id="view-game" class="game" aria-labelledby="game-title" hidden>
+      <h2 id="game-title" data-t="gameTitle"></h2>
+      <div class="game-options">
+        <div class="mode" role="radiogroup" data-t-label="players">
+          <label><input type="radio" name="players" value="one" checked> <span data-t="onePlayer"></span></label>
+          <label><input type="radio" name="players" value="two"> <span data-t="twoPlayers"></span></label>
+        </div>
+        <div class="mode" role="radiogroup" data-t-label="journey">
+          <label><input type="radio" name="journey" value="short" checked> <span data-t="journeyShort"></span></label>
+          <label><input type="radio" name="journey" value="long"> <span data-t="journeyLong"></span></label>
+          <label><input type="radio" name="journey" value="grand"> <span data-t="journeyGrand"></span></label>
+        </div>
+        <div class="mode" role="radiogroup" data-t-label="pace">
+          <label><input type="radio" name="pace" value="walk"> <span data-t="paceWalk"></span></label>
+          <label><input type="radio" name="pace" value="steps"> <span data-t="paceSteps"></span></label>
+        </div>
+      </div>
+      <button class="btn quiet" type="button" id="lesson-open" data-t="lessonOpen"></button>
+      <div id="lesson" class="lesson" role="group" aria-labelledby="lesson-title" hidden>
+        <div role="status">
+          <h3 id="lesson-title"></h3>
+          <p id="lesson-say"></p>
+          <dl id="lesson-how">
+            <dt class="keys-line" data-t="byKeys"></dt><dd class="keys-line" id="lesson-keys"></dd>
+            <dt data-t="byTouch"></dt><dd id="lesson-touch"></dd>
+          </dl>
+        </div>
+        <div class="actions">
+          <button class="btn main" type="button" id="lesson-next"></button>
+          <button class="btn" type="button" id="lesson-back" data-t="testBack"></button>
+          <button class="btn quiet" type="button" id="lesson-skip" data-t="lessonSkip"></button>
+          <span id="lesson-done" class="lesson-done" role="status"></span>
+        </div>
+      </div>
+
+      <div id="trip-talk" class="trip-talk">
+        <div>
+          <p id="who" class="who"></p>
+          <p id="trip-ask" class="trip-ask" role="status"></p>
+        </div>
+        <button class="btn" type="button" id="trip-hint"></button>
+      </div>
+      <div id="trip-message" class="feedback" role="status"></div>
+
+      <div id="arena" class="arena">
+      <button class="btn pause" type="button" id="pause"><span aria-hidden="true">❚❚</span> <span class="pause-word" data-t="pause"></span></button>
+      <div id="play" class="play">
+        <div id="stage" class="scene" role="application" tabindex="0" data-t-label="stage" aria-describedby="keys"><canvas id="scene" dir="ltr" aria-hidden="true"></canvas></div>
+        <div class="pads">
+          <div class="pad" role="group" data-t-label="melloTurn">
+            <p id="pad-1-name" class="pad-name mello" data-t="melloTurn"></p>
+            <button class="btn" type="button" id="go-left" data-t-label="left">←</button>
+            <button class="btn" type="button" id="go-right" data-t-label="right_">→</button>
+            <button class="btn main act" type="button" id="go-jump" data-t="jump"></button>
+          </div>
+          <div class="pad" id="pad-2" role="group" data-t-label="sunnyTurn" hidden>
+            <p class="pad-name sunny" data-t="sunnyTurn"></p>
+            <button class="btn" type="button" id="fly-left" data-t-label="sunnyLeft">←</button>
+            <button class="btn" type="button" id="fly-right" data-t-label="sunnyRight">→</button>
+            <button class="btn main act" type="button" id="fly-drop" data-t="drop"></button>
+          </div>
+        </div>
+      </div>
+
+      <div id="steps" class="steps" hidden>
+        <canvas class="mello" id="step-mello" width="64" height="64" aria-hidden="true"></canvas>
+        <ol id="step-river" class="rods" data-t-label="riverLabel"></ol>
+        <div id="step-choices" class="actions"></div>
+        <button class="btn main" type="button" id="step-lay"></button>
+        <button class="btn main" type="button" id="step-cross"></button>
+      </div>
+
+      <div id="paused" class="paused" role="group" aria-labelledby="paused-title" hidden>
+        <h3 id="paused-title" data-t="paused"></h3>
+        <button class="btn main" type="button" id="resume" data-t="resume"></button>
+        <button class="btn" type="button" id="pause-restart" data-t="restartTrip"></button>
+        <button class="btn music" type="button" id="pause-music" aria-describedby="music-status"></button>
+        <button class="btn" type="button" id="pause-menu" data-t="navMenu"></button>
+      </div>
+      </div>
+
+      <div id="trip-end" class="trip-end" hidden>
+        <canvas class="mello" id="end-mello" width="64" height="64" aria-hidden="true"></canvas>
+        <h2 id="trip-end-title" tabindex="-1" data-t="tripEnd"></h2>
+        <p id="trip-end-text"></p>
+        <div class="actions">
+          <button class="btn main" type="button" id="trip-again" data-t="tripAgain"></button>
+          <button class="btn" type="button" id="trip-longer" data-t="tripLonger"></button>
+        </div>
+      </div>
+
+      <div class="how">
+        <h3 data-t="howTitle"></h3>
+        <p data-t="gameIntro"></p>
+        <p id="shared-note" class="shared-note" data-t="sharedNote" hidden></p>
+        <p id="keys"></p>
+      </div>
+
+      <div class="visited-box">
+        <h3 data-t="visitedTitle"></h3>
+        <p id="visited-none" class="soft" data-t="visitedNone"></p>
+        <ul id="visited" class="visited"></ul>
+        <p id="stars" class="soft"></p>
+        <button class="btn quiet" type="button" id="trip-restart" hidden></button>
+      </div>
+    </section>
+
+    <section id="view-test" class="stage test" aria-labelledby="test-title" hidden>
+      <div id="test-setup">
+        <h2 id="test-title" data-t="testTitle"></h2>
+        <p class="soft test-intro" data-t="testIntro"></p>
+        <fieldset class="choose">
+          <legend data-t="testTables"></legend>
+          <div class="mode" role="radiogroup" data-t-label="howMany">
+            <label><input type="radio" name="test-mode" value="one" checked> <span data-t="modeOne"></span></label>
+            <label><input type="radio" name="test-mode" value="mixed"> <span data-t="modeMixed"></span></label>
+          </div>
+          <div id="test-tiles" class="tiles"></div>
+          <div class="actions" id="test-mix-actions" hidden>
+            <button class="btn quiet" type="button" id="test-pick-all" data-t="pickAll"></button>
+            <button class="btn quiet" type="button" id="test-pick-none" data-t="pickNone"></button>
+          </div>
+        </fieldset>
+        <fieldset class="choose">
+          <legend data-t="testLength"></legend>
+          <div class="mode">
+            <label><input type="radio" name="test-count" value="5" checked> <span id="count-5"></span></label>
+            <label><input type="radio" name="test-count" value="10"> <span id="count-10"></span></label>
+          </div>
+        </fieldset>
+        <div id="test-need" class="feedback" role="status"></div>
+        <button class="btn main" type="button" id="test-start" data-t="testStart"></button>
+      </div>
+
+      <form id="test-form" novalidate hidden>
+        <h2 class="test-step" id="test-step"></h2>
+        <div class="ask">
+          <label for="test-answer"><span id="tq-visual" aria-hidden="true"></span><span id="tq-spoken" class="sr"></span></label>
+          <input id="test-answer" name="test-answer" type="text" inputmode="numeric" autocomplete="off" maxlength="4" enterkeyhint="next" aria-describedby="test-step">
+        </div>
+        <div id="test-message" class="feedback" role="status"></div>
+        <div class="actions">
+          <button class="btn main" type="submit" id="test-next"></button>
+          <button class="btn" type="button" id="test-back" data-t="testBack"></button>
+          <button class="btn" type="button" id="test-skip" data-t="testSkip"></button>
+        </div>
+        <div class="actions"><button class="btn quiet" type="button" id="test-stop" data-t="testStop"></button></div>
+        <p id="test-announce" class="sr" role="status"></p>
+      </form>
+
+      <div id="test-results" hidden>
+        <h2 id="score" class="score" tabindex="-1"></h2>
+        <p id="verdict"></p>
+        <div id="missed-box">
+          <h3 data-t="reviewTitle"></h3>
+          <ul id="missed" class="review"></ul>
+        </div>
+        <div class="actions">
+          <button class="btn main" type="button" id="test-retry" data-t="testRetry"></button>
+          <button class="btn" type="button" id="test-again" data-t="testAgain"></button>
+        </div>
+        <div id="known-box">
+          <h3 data-t="knownTitle"></h3>
+          <ul id="known" class="known"></ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-reference" aria-labelledby="ref-title" hidden>
+      <div class="ref-head">
+        <div>
+          <h2 id="ref-title"></h2>
+          <p id="readout" class="readout" role="status"></p>
+        </div>
+        <label for="ref-pick"><span data-t="refShow"></span> <select id="ref-pick"></select></label>
+      </div>
+      <div id="scroller" class="scroller" dir="ltr"><table id="grid" class="grid" role="grid" aria-labelledby="ref-title" aria-describedby="ref-note"></table></div>
+      <p id="ref-note" class="soft ref-note" data-t="refNote"></p>
+      <ul id="facts" class="facts" hidden></ul>
+    </section>
+  </main>
+  <footer class="foot soft" data-t="footer"></footer>
+</div>
+
+<script id="maths-logic">
+/* Pure logic: no page access, so it can be tested on its own.
+   A fact { n, t } means "n groups of t" and belongs to the t times table. */
+(function (root) {
+  'use strict';
+
+  const MIN = 0;
+  const MAX = 12;
+  const REVISIT_GAP = 3; // other questions shown before a tricky one returns
+
+  const range = (from, to) => Array.from({ length: Math.max(0, to - from + 1) }, (_, i) => from + i);
+  const NUMBERS = range(MIN, MAX);
+
+  const product = (fact) => fact.n * fact.t;
+  const sameFact = (a, b) => Boolean(a && b && a.n === b.n && a.t === b.t);
+  const factsFor = (tables) => tables.flatMap((t) => NUMBERS.map((n) => ({ n, t })));
+
+  function shuffle(items, random = Math.random) {
+    const out = items.slice();
+    for (let i = out.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [out[i], out[j]] = [out[j], out[i]];
+    }
+    return out;
+  }
+
+  /* Deals every fact once before any reshuffle, and never the same fact twice running. */
+  function createDeck(tables, random = Math.random) {
+    const facts = factsFor(tables);
+    let cards = shuffle(facts, random);
+    let last = null;
+
+    return {
+      next() {
+        if (!facts.length) return null;
+        if (!cards.length) cards = shuffle(facts, random);
+        if (sameFact(cards[0], last)) cards.push(cards.shift());
+        last = cards.shift();
+        return last;
+      },
+      revisit(fact) {
+        cards = cards.filter((card) => !sameFact(card, fact));
+        if (cards.length < REVISIT_GAP) {
+          const extra = facts.filter((f) => !sameFact(f, fact) && !cards.some((c) => sameFact(c, f)));
+          cards = cards.concat(shuffle(extra, random));
+        }
+        cards.splice(REVISIT_GAP, 0, fact);
+      },
+    };
+  }
+
+  /* Whole numbers of up to four digits. Anything else is not counted as an attempt. */
+  function parseAnswer(text) {
+    const clean = String(text).normalize('NFKC').trim();
+    if (clean === '') return { ok: false, reason: 'blank' };
+    if (!/^[0-9]{1,4}$/.test(clean)) return { ok: false, reason: 'digits' };
+    return { ok: true, value: Number(clean) };
+  }
+
+  /* Works out what the learner's number does represent, so the reply can say so. */
+  function explainMiss(fact, value) {
+    const { n, t } = fact;
+    if (n === 0 || t === 0) return { kind: 'zero', n, t };
+    if (value === n + t) return { kind: 'sum', n, t, value };
+    if (t > 1 && value % t === 0 && value / t <= MAX) {
+      return { kind: 'groups', n, t, value, count: value / t };
+    }
+    return { kind: 'again', n, t };
+  }
+
+  function hintFor(fact) {
+    const { n, t } = fact;
+    let tip = 'oneMore';
+    if (n === 0) tip = 'noGroups';
+    else if (t === 0) tip = 'emptyGroups';
+    else if (n === 1) tip = 'oneGroup';
+    return { totals: range(1, n).map((i) => i * t), tip };
+  }
+
+  /* Progress is a list of finished facts; nothing records wrong answers. */
+  const emptyProgress = () => ({ solved: 0, unaided: 0, revisit: [] });
+
+  function recordResult(progress, fact, result) { // 'unaided' | 'helped' | 'shown'
+    const others = progress.revisit.filter((f) => !sameFact(f, fact));
+    return {
+      solved: progress.solved + (result === 'shown' ? 0 : 1),
+      unaided: progress.unaided + (result === 'unaided' ? 1 : 0),
+      revisit: result === 'unaided' ? others : others.concat({ n: fact.n, t: fact.t }),
+    };
+  }
+
+  /* ---------- Self-test ---------- */
+
+  function buildTest(tables, count, random = Math.random) {
+    return shuffle(factsFor(tables), random).slice(0, count);
+  }
+
+  /* Marks typed answers. Blank ones are kept apart from ones that need another look. */
+  function scoreTest(facts, answers) {
+    const items = facts.map((fact, i) => {
+      const parsed = parseAnswer(answers[i] === undefined ? '' : answers[i]);
+      const given = parsed.ok ? parsed.value : null;
+      return { fact, given, right: given === product(fact) };
+    });
+    const right = items.filter((item) => item.right).length;
+    let verdict = 'some';
+    if (right === items.length) verdict = 'all';
+    else if (right * 2 >= items.length) verdict = 'most';
+    return { items, right, total: items.length, verdict };
+  }
+
+  /* ---------- Mello's World Adventure ----------
+     Each stop ends at a river n groups of t planks wide. Finding the total opens the
+     bridge: alone it lays itself; with two players, the second lays it group by group. */
+  const JOURNEYS = {
+    short: { stops: 6, most: 20 },
+    long: { stops: 9, most: 50, from: 10, low: 2, high: 10 },
+    grand: { stops: 12, most: 144, from: 15, low: 3, high: 12 },
+  };
+
+  function planTrip(kind = 'short', random = Math.random) {
+    const { stops, most, from, low, high } = JOURNEYS[kind];
+    if (kind !== 'short') {
+      // Totals in order, cut into one band for each river, so every journey climbs from easier to harder
+      const facts = range(low, high).flatMap((n) => range(low, high).map((t) => ({ n, t })));
+      const totals = [...new Set(facts.map(product))].filter((x) => x >= from && x <= most).sort((a, b) => a - b);
+      return range(0, stops - 1).map((i) => {
+        const band = totals.slice(Math.round((i * totals.length) / stops), Math.round(((i + 1) * totals.length) / stops));
+        const total = shuffle(band, random)[0];
+        const fact = shuffle(facts.filter((f) => product(f) === total), random)[0];
+        return { fact, options: bundlesFor(fact, random) };
+      });
+    }
+    const facts = range(2, 5).flatMap((n) => range(2, 10).map((t) => ({ n, t })))
+      .filter((f) => product(f) <= most);
+    const picked = [];
+    shuffle(facts, random).forEach((f) => {
+      if (picked.length < stops && !picked.some((p) => product(p) === product(f))) picked.push(f);
+    });
+    return picked.sort((a, b) => product(a) - product(b)).map((fact) => ({ fact, options: bundlesFor(fact, random) }));
+  }
+
+  /* The right total and two near ones, such as one group too many. */
+  function bundlesFor(fact, random = Math.random) {
+    const { n, t } = fact;
+    const total = n * t;
+    const close = total > 20 ? [total - t, total + t, total - n, total + n] : [total - t, total + t, n + t, total - 1, total + 2];
+    const near = [...new Set(close)].filter((x) => x > 0 && x !== total);
+    return shuffle([total, ...shuffle(near, random).slice(0, 2)], random);
+  }
+
+  /* What a bundle that doesn't fit would really make. */
+  function explainBundle(fact, value) {
+    const { n, t } = fact;
+    if (value !== n + t && value % t === 0) return { kind: 'groups', n, t, value, count: value / t };
+    if (value !== n + t && value % n === 0) return { kind: 'size', n, t, value, size: value / n };
+    return explainMiss(fact, value);
+  }
+
+  /* A way to reach n groups from an easier number of groups: 5 or 10. */
+  function bridgeHint({ n, t }) {
+    if (n === 7 || n === 8) return { kind: 'split', n, t, base: 5, rest: n - 5 };
+    if (n === 12) return { kind: 'split', n, t, base: 10, rest: 2 };
+    if (n === 9) return { kind: 'tenLess', n, t };
+    if (n === 10 && t !== 10) return { kind: 'swap', n, t };
+    return { kind: 'oneMore', n, t };
+  }
+
+  /* One river: 'choose' the bundle, 'build' (two players only), then 'cross'. */
+  const newRiver = (fact) => ({ phase: 'choose', laid: Array(fact.n).fill(0) });
+  const laidCount = (river) => river.laid.filter(Boolean).length;
+  const fullBridge = (river) => ({ phase: 'cross', laid: river.laid.map((_, i) => i + 1) });
+
+  function chooseBundle(river, fact, value, together) {
+    if (river.phase !== 'choose' || value !== product(fact)) return river;
+    return together ? { ...river, phase: 'build' } : fullBridge(river);
+  }
+
+  /* Lays one group. Each laid slot remembers its turn, so totals count up in any order. */
+  function layGroup(river, slot) {
+    if (river.phase !== 'build' || river.laid[slot] !== 0) return river;
+    const laid = river.laid.slice();
+    laid[slot] = laidCount(river) + 1;
+    return { phase: laid.every(Boolean) ? 'cross' : 'build', laid };
+  }
+
+  const api = {
+    MIN, MAX, NUMBERS, REVISIT_GAP, product, sameFact, factsFor, shuffle,
+    createDeck, parseAnswer, explainMiss, hintFor, emptyProgress, recordResult, buildTest, scoreTest,
+    JOURNEYS, planTrip, explainBundle, bridgeHint, newRiver, laidCount, fullBridge, chooseBundle, layGroup,
+  };
+  root.Maths = api;
+})(globalThis);
+</script>
+<script id="mello-art">
+/* Mello's established sprite sheets, embedded unchanged so this file works alone.
+   Source: games/mello/pixel in the SofterHello project. See README.md before sharing publicly. */
+window.MelloArt = {
+  balloon: 'data:image/png;base64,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',
+  dance: 'data:image/png;base64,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',
+  idle: 'data:image/png;base64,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',
+  run: 'data:image/png;base64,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',
+  jump: 'data:image/png;base64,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',
+};
+</script>
+<script id="texts">
+/* All wording, in both languages. Each entry is a string or a function of numbers. */
+(function (root) {
+  'use strict';
+
+  // Keeps sums reading left to right inside Hebrew sentences.
+  const ltr = (sum) => `\u2066${sum}\u2069`;
+  const times = (a, b) => `${a} × ${b}`;
+  const equation = (a, b) => `${a} × ${b} = ${a * b}`;
+
+  const enGroups = (n, t) => `${n} ${n === 1 ? 'group' : 'groups'} of ${t}`;
+
+  const heGroups = (n, t) => (n === 1 ? `קבוצה אחת של ${t}` : `${n} קבוצות של ${t}`);
+
+  const en = {
+    dir: 'ltr',
+    title: 'Multiplication practice',
+    views: 'Views',
+    language: 'Language',
+    navPractice: 'Practice',
+    navGame: 'Mello’s game',
+    navTables: 'Times tables',
+    footer: 'Nothing you type is saved or sent anywhere. Progress lasts until you reload or close this page.',
+    times,
+    equation,
+
+    changeTables: 'Change tables',
+    stageOne: (t) => `${t} times table`,
+    stageAll: 'All tables, mixed',
+    stageMixed: (list) => `Mixed: ${list.slice(0, -1).join(', ')} and ${list[list.length - 1]} times tables`,
+    stageNone: 'No tables chosen',
+    stageEmpty: 'Choose at least one table to start practising.',
+    spoken: (n, t) => `${n} times ${t} equals`,
+    groups: enGroups,
+    check: 'Check answer',
+    next: 'Next question',
+    showHint: 'Show hint',
+    hideHint: 'Hide hint',
+    blank: 'Type a number when you’re ready.',
+    digits: 'Use digits only, for example 12.',
+    right: (n, t) => `Yes, ${equation(n, t)}.`,
+    rightHelped: (n, t) => `That’s it: ${equation(n, t)}. You worked it through.`,
+    miss: {
+      zero: ({ n, t }) => `Not yet. Picture ${enGroups(n, t)}: how many is that altogether?`,
+      sum: ({ n, t, value }) => `Not yet. ${value} is ${n} + ${t}. This one is ${enGroups(n, t)}.`,
+      groups: ({ n, t, value, count }) => `Not yet. ${value} is ${enGroups(count, t)}. This one is ${enGroups(n, t)}.`,
+      size: ({ n, t, value, size }) => `Not yet. ${value} is ${enGroups(n, size)}. This one is ${enGroups(n, t)}.`,
+      again: () => 'Not yet. Have another go, or build it up with the hint.',
+    },
+    hintTitle: (n, t) => `Build it up: ${enGroups(n, t)}`,
+    hintSum: (n, t, end) => (n ? `${Array(n).fill(t).join(' + ')} = ${end}` : `Nothing to add = ${end}`),
+    hintRods: 'Running total, one group at a time',
+    emptyRod: 'empty',
+    tip: {
+      noGroups: (n, t) => `There are no groups of ${t}, so there is nothing to add.`,
+      emptyGroups: () => 'Each group is empty. However many you add, there is still nothing there.',
+      oneGroup: (n, t) => `There is just one group of ${t}.`,
+      oneMore: (n, t) => `${enGroups(n - 1, t)} ${n === 2 ? 'makes' : 'make'} ${(n - 1) * t}. Add one more ${t}.`,
+    },
+    bridgeTip: {
+      oneMore: ({ n, t }) => `${enGroups(n - 1, t)} ${n === 2 ? 'makes' : 'make'} ${(n - 1) * t}. Add one more ${t}.`,
+      split: ({ t, base, rest }) => `${enGroups(base, t)} make ${base * t}. ${rest} more groups make ${rest * t}. Put them together.`,
+      tenLess: ({ t }) => `${enGroups(10, t)} make ${10 * t}. Take one group of ${t} away.`,
+      swap: ({ n, t }) => `${enGroups(n, t)} make the same as ${enGroups(t, n)}.`,
+    },
+    reveal: 'Show the answer',
+    revealed: (n, t) => `${equation(n, t)}. See how it builds up below. It will come round again.`,
+
+    chooseTitle: 'Tables to practise',
+    howMany: 'How many tables',
+    modeOne: 'One table',
+    modeMixed: 'A mix',
+    pickAll: 'Choose all',
+    pickNone: 'Choose none',
+
+    progressTitle: 'This session',
+    progressEmpty: 'Your progress will build up here. There’s no timer, so take as long as you like.',
+    solved: 'Questions solved',
+    unaided: 'Solved first time, no hint',
+    revisitTitle: 'Good to revisit',
+    revisitNote: 'These come round again. Each one leaves the list when you solve it first time without a hint.',
+    clear: 'Clear progress',
+    undoClear: 'Undo clear',
+
+    refTitle: 'Times tables, 0 to 12',
+    refShow: 'Show',
+    refAll: 'All tables, 0 to 12',
+    refNote: 'Choose any square to see its multiplication. With a keyboard, use the arrow keys. The shaded block has as many squares as the answer.',
+
+    navTest: 'Self-test',
+    testTitle: 'Self-test',
+    testIntro: 'A short, optional check of what you know. There’s no timer, and you can change any answer before you finish. Your score comes at the end, with help for anything worth another look.',
+    testTables: 'Tables to test',
+    testLength: 'How many questions',
+    testCount: (n) => `${n} questions`,
+    testStart: 'Start the self-test',
+    testNeedsTable: 'Choose at least one table first.',
+    testStep: (i, n) => `Question ${i} of ${n}`,
+    testNext: 'Next',
+    testFinish: 'Finish and see my score',
+    testBack: 'Back',
+    testSkip: 'Skip for now',
+    testStop: 'Stop the test',
+    testBlank: 'Type an answer, or skip this one for now.',
+    score: (right, n) => `${right} of ${n} correct`,
+    verdict: {
+      all: 'Every one correct. You know these well.',
+      most: 'You know most of these. The rest are below, with a way to work each one out.',
+      some: 'Now you know which ones to build up. Each one below shows a way to work it out.',
+    },
+    reviewTitle: 'Worth another look',
+    given: (value) => `Your answer: ${value}`,
+    leftBlank: 'Left blank',
+    knownTitle: 'You got these',
+    testRetry: 'Try these again',
+    testAgain: 'Choose another test',
+
+    gameTitle: 'Mello’s World Adventure - Maths Edition',
+    gameIntro: 'Mello the bunny is hopping around the world. Each place ends at a river, and the right bundle of planks makes a bridge. There’s no timer and nothing to lose: a wrong bundle or a splash just means another go. Longer journeys have more rivers and bigger sums.',
+    players: 'Players',
+    onePlayer: 'One player',
+    twoPlayers: 'Two players, this device',
+    journey: 'Journey',
+    journeyShort: 'Short journey, sums to 20',
+    journeyLong: 'Longer, sums to 50',
+    journeyGrand: 'Grand tour, sums to 144',
+    tripLonger: 'Try a longer journey',
+    broughtBack: 'Welcome back. Your journey is just as you left it.',
+    sharedNote: 'Two players share this one device, side by side. This isn’t online play. Player 1 is Mello, who finds the right bundle. Player 2 is Sunny the bird, who lays the bridge group by group. Every river needs you both.',
+    volume: 'Volume',
+    motionOn: 'Motion on',
+    motionOff: 'Motion off',
+    melloBeside: 'Mello the bunny, keeping you company',
+    flyHint: 'Fly up for a hint',
+    needsBridge: 'The balloons can’t cross until the bridge is ready. Find the right bundle first.',
+    byKeys: 'Keyboard',
+    byTouch: 'Touch',
+    lessonOpen: 'Tutorial',
+    lessonStep: (i, n, title) => `${i} of ${n}. ${title}`,
+    lessonSkip: 'Skip',
+    lessonEnd: 'Start playing',
+    lessonDone: '✓ You’ve got it!',
+    lessons: {
+      walk: { title: 'Walk', say: 'Take Mello for a short walk.', keys: ['Hold the left or right arrow key, or A or D.', 'Player 1 holds A or D.'], touch: 'Hold Mello’s ← or → button.' },
+      jump: { title: 'Jump', say: 'Hop up into the air.', keys: ['Press the up arrow, W or Space.', 'Player 1 presses W.'], touch: 'Tap Jump.' },
+      balloon: { title: 'Double jump with the balloons', say: 'Jump, and jump again in mid-air. Out come the balloons!', keys: ['Press the jump key, then press it again before landing.', 'Player 1 presses W, then W again before landing.'], touch: 'Tap Jump, then tap it again before landing.' },
+      glide: { title: 'Float up and drift down', say: 'Double jump and float up for a moment, then land. A cloud marked ? holds a picture clue.', keys: ['Hold the jump key on the second press to rise. Let go to drift down.', 'Hold W on the second press to rise. Let go to drift down.'], touch: 'Hold Jump on the second tap to rise. Let go to drift down.' },
+      sunny: { title: 'Player 2: Sunny the bird', say: 'Sunny drops planks on the river once Mello has found the right bundle. Until then, the same button sings a hint.', keys: ['', 'Player 2 flies with the left and right arrows and drops with the down arrow.'], touch: 'Player 2 uses the right half: ← and → to fly, and Drop or hint.' },
+      bundle: { title: 'Build the bridge', say: 'Find the bundle with the right total, then cross the bridge. A wrong one is fine, just try another.', keys: ['Stand under a bundle and jump up into it.', 'Player 1 stands under a bundle and jumps up into it.'], touch: 'Stand under a bundle and tap Jump, or tap the bundle itself.' },
+      pick: { title: 'Choose a bundle', say: 'The dashed rows show how many planks the river needs. Press the button with the right total, then cross the bridge.' },
+      help: { title: 'Hints and turns', say: 'The hint button counts up the rows for you. With two players, one finds the total and the other lays each group.' },
+    },
+    playMusic: 'Play music',
+    retryMusic: 'Retry music',
+    cancelMusic: 'Cancel music',
+    startingMusic: 'Starting music…',
+    musicFailed: 'Music could not start or was interrupted. Try again, or open the game in your browser.',
+    zeroVolume: 'Music volume is zero. Move the volume slider up to hear it.',
+    noSound: 'No sound?',
+    soundHelp: 'Check the music slider, media volume and connected headphones. On iPhone, check Silent mode. If you opened the game inside another app, try Safari and tap Play music.',
+    mute: 'Mute music',
+    unmute: 'Unmute music',
+    navMenu: 'Main menu',
+    menuTitle: 'What would you like to do?',
+    melloMenu: 'Mello the bunny',
+    menuPractice: 'Answer at your own pace, with picture hints.',
+    menuGame: 'Travel the world and build bridges, alone or with someone beside you.',
+    menuTest: 'A short check of what you know. No timer.',
+    menuTables: 'See every answer from 0 to 12.',
+    pause: 'Pause',
+    paused: 'Game paused',
+    resume: 'Resume',
+    restarted: 'A new journey has begun. You can undo this below the game.',
+    howTitle: 'How it works',
+    pace: 'How to play',
+    paceWalk: 'Walk and jump',
+    paceSteps: 'Step by step, no action',
+    melloTurn: 'Player 1, Mello',
+    sunnyTurn: 'Player 2, Sunny',
+    bothTurn: 'Both players',
+    places: ['London', 'The Alps', 'The Sahara', 'Kenya', 'Tokyo', 'New York', 'India', 'China', 'Hawaii', 'Australia', 'Antarctica', 'The Amazon'],
+    either: (list) => `${list.slice(0, -1).join(', ')} or ${list[list.length - 1]}`,
+    askTotal: (place, n, t, list) => `${place}: the river is ${enGroups(n, t)} planks wide. Which bundle fits: ${list}?`,
+    askBuild: (count, n, t) => `Drop ${t} planks on each dashed outline. ${count} of ${n} groups laid.`,
+    askCross: 'The bridge is ready. Cross over to the next place.',
+    askHome: 'The last bridge is ready. Cross over to get home.',
+    stage: 'Mello’s world. For a version without moving action, choose Step by step.',
+    keysOne: 'Keyboard: left and right arrows to walk, up arrow or Space to jump. Jump again in the air to open the balloons: hold to rise, let go to drift down. Jump up into a bundle to choose it, or tap it. P or Esc pauses.',
+    keysTwo: 'Keyboard: Mello uses A and D to walk and W to jump. Press W again in the air for the balloons: hold to rise, let go to drift down. Sunny uses the left and right arrows to fly, and the down arrow to drop planks or, before the bundle is found, to sing a hint. P or Esc pauses.',
+    left: 'Mello left',
+    right_: 'Mello right',
+    jump: 'Jump',
+    sunnyLeft: 'Sunny left',
+    sunnyRight: 'Sunny right',
+    drop: 'Drop or hint',
+    bundleFound: (n, t) => `${equation(n, t)}. That’s the one! Now Sunny can lay ${enGroups(n, t)}.`,
+    bridgeBuilt: (n, t) => `${equation(n, t)}. ${enGroups(n, t)} planks reach right across!`,
+    laidSoFar: (count, t) => `${enGroups(count, t)} ${count === 1 ? 'makes' : 'make'} ${count * t} so far.`,
+    builtTogether: (n, t) => `${equation(n, t)}. You built it together!`,
+    overOutline: 'Fly over an empty dashed outline, then drop.',
+    splash: 'Splash! Mello is back on dry land, and nothing is lost.',
+    planks: (x) => `${x} planks`,
+    layOne: (t) => `Lay a group of ${t}`,
+    goOn: 'Cross to the next place',
+    goHome: 'Cross the last bridge home',
+    stars: (x) => `Stars found: ${x}`,
+    riverLabel: 'The river, one row for each group of planks',
+    visitedTitle: 'Bridges built',
+    visitedNone: 'None yet. The first river is just ahead.',
+    tripEnd: 'You’ve been around the world!',
+    tripDone: (stops, stars, pair) => `${pair ? 'Mello and Sunny' : 'Mello'} built ${stops} bridges${stars ? ` and found ${stars} ${stars === 1 ? 'star' : 'stars'}` : ''}. Home at last.`,
+    tripAgain: 'Set off again',
+    restartTrip: 'Start the journey again',
+    undoTrip: 'Go back to my journey',
+  };
+
+  const heEq = (a, b) => ltr(equation(a, b));
+  const he = {
+    dir: 'rtl',
+    title: 'תרגול לוח הכפל',
+    views: 'מסכים',
+    language: 'שפה',
+    navPractice: 'תרגול',
+    navGame: 'המשחק של מלו',
+    navTables: 'לוח הכפל',
+    footer: 'שום דבר שמקלידים כאן לא נשמר ולא נשלח. ההתקדמות נשמרת רק עד שמרעננים או סוגרים את הדף.',
+    times: (a, b) => ltr(times(a, b)),
+    equation: heEq,
+
+    changeTables: 'החלפת לוחות',
+    stageOne: (t) => `לוח הכפל של ${t}`,
+    stageAll: 'כל הלוחות, מעורבב',
+    stageMixed: (list) => `מעורבב: לוחות הכפל של ${list.slice(0, -1).join(', ')} ו־${list[list.length - 1]}`,
+    stageNone: 'לא נבחרו לוחות',
+    stageEmpty: 'כדי להתחיל לתרגל, בחרו לפחות לוח אחד.',
+    spoken: (n, t) => `${n} כפול ${t} שווה`,
+    groups: heGroups,
+    check: 'בדיקת התשובה',
+    next: 'לשאלה הבאה',
+    showHint: 'הצגת רמז',
+    hideHint: 'הסתרת הרמז',
+    blank: 'כשמוכנים, מקלידים כאן מספר.',
+    digits: 'יש להקליד ספרות בלבד, למשל 12.',
+    right: (n, t) => `נכון, ${heEq(n, t)}.`,
+    rightHelped: (n, t) => `בדיוק: ${heEq(n, t)}. הגעתם לתשובה צעד אחר צעד.`,
+    miss: {
+      zero: ({ n, t }) => `עוד לא. דמיינו ${heGroups(n, t)}: כמה זה ביחד?`,
+      sum: ({ n, t, value }) => `עוד לא. ${value} זה ${ltr(`${n} + ${t}`)}. כאן יש ${heGroups(n, t)}.`,
+      groups: ({ n, t, value, count }) => `עוד לא. ${value} זה ${heGroups(count, t)}. כאן יש ${heGroups(n, t)}.`,
+      size: ({ n, t, value, size }) => `עוד לא. ${value} זה ${heGroups(n, size)}. כאן יש ${heGroups(n, t)}.`,
+      again: () => 'עוד לא. אפשר לנסות שוב, או לבנות את התשובה בעזרת הרמז.',
+    },
+    hintTitle: (n, t) => `בונים צעד אחר צעד: ${heGroups(n, t)}`,
+    hintSum: (n, t, end) => (n ? ltr(`${Array(n).fill(t).join(' + ')} = ${end}`) : `אין מה לחבר, ולכן התשובה היא ${end}`),
+    hintRods: 'סכום מצטבר, קבוצה אחרי קבוצה',
+    emptyRod: 'ריק',
+    tip: {
+      noGroups: (n, t) => `אין אף קבוצה של ${t}, ולכן אין מה לחבר.`,
+      emptyGroups: () => 'כל קבוצה ריקה. לא משנה כמה קבוצות מוסיפים, עדיין אין בהן כלום.',
+      oneGroup: (n, t) => `יש כאן רק קבוצה אחת של ${t}.`,
+      oneMore: (n, t) => `${heGroups(n - 1, t)} זה ${(n - 1) * t}. מוסיפים עוד ${t}.`,
+    },
+    bridgeTip: {
+      oneMore: ({ n, t }) => `${heGroups(n - 1, t)} זה ${(n - 1) * t}. מוסיפים עוד ${t}.`,
+      split: ({ t, base, rest }) => `${heGroups(base, t)} זה ${base * t}. עוד ${rest} קבוצות זה ${rest * t}. מחברים את שני החלקים.`,
+      tenLess: ({ t }) => `${heGroups(10, t)} זה ${10 * t}. מורידים קבוצה אחת של ${t}.`,
+      swap: ({ n, t }) => `${heGroups(n, t)} זה אותו דבר כמו ${heGroups(t, n)}.`,
+    },
+    reveal: 'הצגת התשובה',
+    revealed: (n, t) => `${heEq(n, t)}. למטה רואים איך התשובה נבנית. השאלה תחזור בהמשך.`,
+
+    chooseTitle: 'לוחות לתרגול',
+    howMany: 'כמה לוחות',
+    modeOne: 'לוח אחד',
+    modeMixed: 'כמה לוחות יחד',
+    pickAll: 'בחירת הכול',
+    pickNone: 'ביטול הבחירה',
+
+    progressTitle: 'ההתקדמות שלי',
+    progressEmpty: 'כאן תופיע ההתקדמות. אין שעון, אז אפשר לקחת את כל הזמן שצריך.',
+    solved: 'שאלות שנפתרו',
+    unaided: 'נפתרו בניסיון ראשון, בלי רמז',
+    revisitTitle: 'כדאי לחזור אל',
+    revisitNote: 'השאלות האלה יחזרו בהמשך. שאלה יורדת מהרשימה כשפותרים אותה בניסיון ראשון ובלי רמז.',
+    clear: 'ניקוי ההתקדמות',
+    undoClear: 'ביטול הניקוי',
+
+    refTitle: 'לוח הכפל, מ־0 עד 12',
+    refShow: 'מה להציג',
+    refAll: 'כל הלוחות, מ־0 עד 12',
+    refNote: 'בוחרים משבצת כדי לראות את התרגיל שלה. במקלדת משתמשים במקשי החיצים. מספר המשבצות בשטח הצבוע שווה לתשובה.',
+
+    navTest: 'מבחן עצמי',
+    testTitle: 'מבחן עצמי',
+    testIntro: 'בדיקה קצרה, רק למי שרוצה. אין שעון, ואפשר לשנות כל תשובה עד הסיום. הציון מופיע בסוף, יחד עם עזרה בכל מה שכדאי לחזור אליו.',
+    testTables: 'לוחות למבחן',
+    testLength: 'כמה שאלות',
+    testCount: (n) => `${n} שאלות`,
+    testStart: 'התחלת המבחן',
+    testNeedsTable: 'קודם בחרו לפחות לוח אחד.',
+    testStep: (i, n) => `שאלה ${i} מתוך ${n}`,
+    testNext: 'הבא',
+    testFinish: 'סיום והצגת הציון',
+    testBack: 'הקודם',
+    testSkip: 'דילוג בינתיים',
+    testStop: 'עצירת המבחן',
+    testBlank: 'אפשר להקליד תשובה, או לדלג על השאלה בינתיים.',
+    score: (right, n) => (right === 1 ? `תשובה נכונה אחת מתוך ${n}` : `${right} תשובות נכונות מתוך ${n}`),
+    verdict: {
+      all: 'כל התשובות נכונות. החומר הזה כבר יושב היטב.',
+      most: 'את רוב התרגילים כבר יודעים. השאר מופיעים כאן למטה, עם דרך לפתור כל אחד מהם.',
+      some: 'עכשיו ברור מה כדאי לחזק. ליד כל תרגיל למטה מופיעה דרך לפתור אותו.',
+    },
+    reviewTitle: 'כדאי לחזור אל',
+    given: (value) => `התשובה שלך: ${value}`,
+    leftBlank: 'נשאר ריק',
+    knownTitle: 'את אלה כבר יודעים',
+    testRetry: 'לנסות שוב את אלה',
+    testAgain: 'לבחירת מבחן אחר',
+
+    gameTitle: 'ההרפתקה של מלו מסביב לעולם - מהדורת מתמטיקה',
+    gameIntro: 'הארנבון מלו מקפץ מסביב לעולם. בסוף כל מקום יש נהר, וחבילת הקרשים הנכונה הופכת לגשר. אין שעון ואין מה להפסיד: אחרי חבילה לא מתאימה או נפילה למים פשוט מנסים שוב. במסעות הארוכים יש יותר נהרות ותרגילים גדולים יותר.',
+    players: 'שחקנים',
+    onePlayer: 'שחקן אחד',
+    twoPlayers: 'שני שחקנים, במכשיר הזה',
+    journey: 'מסע',
+    journeyShort: 'מסע קצר, עד 20',
+    journeyLong: 'מסע ארוך, עד 50',
+    journeyGrand: 'מסע ענק, עד 144',
+    tripLonger: 'לצאת למסע ארוך יותר',
+    broughtBack: 'ברוכים השבים. המסע מחכה בדיוק איפה שעצרתם.',
+    sharedNote: 'שני השחקנים משתמשים יחד במכשיר הזה, זה לצד זה. זה לא משחק ברשת. שחקן 1 הוא מלו, שמוצא את החבילה הנכונה. שחקן 2 הוא הציפור סאני, שמניחה את הגשר קבוצה אחרי קבוצה. כל נהר צריך את שניכם.',
+    volume: 'עוצמה',
+    motionOn: 'תנועה פועלת',
+    motionOff: 'תנועה כבויה',
+    melloBeside: 'הארנבון מלו, לצידך בתרגול',
+    flyHint: 'עפים למעלה לרמז',
+    needsBridge: 'הבלונים לא יכולים לחצות את הנהר לפני שהגשר מוכן. קודם מוצאים את החבילה הנכונה.',
+    byKeys: 'מקלדת',
+    byTouch: 'מגע',
+    lessonOpen: 'הדרכה',
+    lessonStep: (i, n, title) => `${i} מתוך ${n}. ${title}`,
+    lessonSkip: 'דילוג',
+    lessonEnd: 'מתחילים לשחק',
+    lessonDone: '✓ הצלחתם!',
+    lessons: {
+      walk: { title: 'הולכים', say: 'לוקחים את מלו לסיבוב קצר.', keys: ['לוחצים לחיצה ארוכה על חץ ימינה או שמאלה, או על A או D.', 'שחקן 1 לוחץ לחיצה ארוכה על A או D.'], touch: 'לוחצים לחיצה ארוכה על הכפתור ← או → של מלו.' },
+      jump: { title: 'קופצים', say: 'מקפיצים את מלו לאוויר.', keys: ['לוחצים על חץ למעלה, על W או על מקש הרווח.', 'שחקן 1 לוחץ על W.'], touch: 'מקישים על קפיצה.' },
+      balloon: { title: 'קפיצה כפולה עם הבלונים', say: 'קופצים, ובאוויר קופצים שוב. הבלונים נפתחים!', keys: ['לוחצים על מקש הקפיצה, ושוב לפני הנחיתה.', 'שחקן 1 לוחץ על W, ושוב על W לפני הנחיתה.'], touch: 'מקישים על קפיצה, ומקישים שוב לפני הנחיתה.' },
+      glide: { title: 'מרחפים למעלה ולמטה', say: 'עושים קפיצה כפולה, מרחפים קצת למעלה ונוחתים. בענן עם סימן השאלה מחכה רמז בציור.', keys: ['בלחיצה השנייה ממשיכים ללחוץ כדי לעלות. עוזבים כדי לרדת לאט.', 'בלחיצה השנייה על W ממשיכים ללחוץ כדי לעלות. עוזבים כדי לרדת לאט.'], touch: 'בהקשה השנייה ממשיכים ללחוץ על קפיצה כדי לעלות. עוזבים כדי לרדת לאט.' },
+      sunny: { title: 'שחקן 2: הציפור סאני', say: 'אחרי שמלו מוצא את החבילה הנכונה, סאני מניחה קרשים על הנהר. לפני כן, אותו כפתור משמיע רמז.', keys: ['', 'שחקן 2 עף עם חץ ימינה וחץ שמאלה, ומניח עם חץ למטה.'], touch: 'שחקן 2 משתמש בחצי הימני: ← ו־→ לתעופה, והכפתור הנחה או רמז.' },
+      bundle: { title: 'בונים את הגשר', say: 'מוצאים את החבילה עם הסכום הנכון, ואז חוצים את הגשר. טעיתם? פשוט מנסים חבילה אחרת.', keys: ['עומדים מתחת לחבילה וקופצים אליה.', 'שחקן 1 עומד מתחת לחבילה וקופץ אליה.'], touch: 'עומדים מתחת לחבילה ומקישים על קפיצה, או מקישים על החבילה עצמה.' },
+      pick: { title: 'בוחרים חבילה', say: 'השורות המקווקוות מראות כמה קרשים הנהר צריך. לוחצים על הכפתור עם הסכום הנכון, ואז חוצים את הגשר.' },
+      help: { title: 'רמזים ותורות', say: 'כפתור הרמז סופר את השורות יחד אתכם. בשני שחקנים, אחד מוצא את הסכום והשני מניח כל קבוצה.' },
+    },
+    playMusic: 'הפעלת מוזיקה',
+    retryMusic: 'ניסיון נוסף להפעלת המוזיקה',
+    cancelMusic: 'ביטול הפעלת המוזיקה',
+    startingMusic: 'המוזיקה מתחילה…',
+    musicFailed: 'המוזיקה לא התחילה או נקטעה. אפשר לנסות שוב או לפתוח את המשחק בדפדפן.',
+    zeroVolume: 'עוצמת המוזיקה היא אפס. כדי לשמוע, הגבירו את העוצמה במחוון.',
+    noSound: 'לא שומעים?',
+    soundHelp: 'בדקו את מחוון המוזיקה, את עוצמת המדיה ואת האוזניות המחוברות. באייפון בדקו אם מצב שקט מופעל. אם המשחק נפתח בתוך יישום אחר, נסו לפתוח אותו בספארי וללחוץ על הפעלת מוזיקה.',
+    mute: 'השתקת המוזיקה',
+    unmute: 'ביטול ההשתקה',
+    navMenu: 'תפריט ראשי',
+    menuTitle: 'מה בא לכם לעשות?',
+    melloMenu: 'הארנבון מלו',
+    menuPractice: 'עונים בקצב שלכם, עם רמזים בציורים.',
+    menuGame: 'מטיילים בעולם ובונים גשרים, לבד או עם מישהו לידכם.',
+    menuTest: 'בדיקה קצרה של מה שאתם יודעים. בלי שעון.',
+    menuTables: 'כל התשובות מ־0 עד 12.',
+    pause: 'הפסקה',
+    paused: 'המשחק בהפסקה',
+    resume: 'ממשיכים',
+    restarted: 'מסע חדש התחיל. אפשר לבטל את זה מתחת למשחק.',
+    howTitle: 'איך זה עובד',
+    pace: 'איך משחקים',
+    paceWalk: 'הליכה וקפיצות',
+    paceSteps: 'צעד אחר צעד, בלי תנועה',
+    melloTurn: 'שחקן 1, מלו',
+    sunnyTurn: 'שחקן 2, סאני',
+    bothTurn: 'שני השחקנים',
+    places: ['לונדון', 'האלפים', 'סהרה', 'קניה', 'טוקיו', 'ניו יורק', 'הודו', 'סין', 'הוואי', 'אוסטרליה', 'אנטארקטיקה', 'האמזונס'],
+    either: (list) => `${list.slice(0, -1).join(', ')} או ${list[list.length - 1]}`,
+    askTotal: (place, n, t, list) => `${place}: רוחב הנהר הוא ${heGroups(n, t)} קרשים. איזו חבילה מתאימה: ${list}?`,
+    askBuild: (count, n, t) => `מניחים ${t} קרשים על כל מסגרת מנוקדת. הונחו ${count} מתוך ${n} קבוצות.`,
+    askCross: 'הגשר מוכן. אפשר לעבור למקום הבא.',
+    askHome: 'הגשר האחרון מוכן. אפשר לעבור ולהגיע הביתה.',
+    stage: 'העולם של מלו. לגרסה בלי תנועה, בוחרים צעד אחר צעד.',
+    keysOne: 'במקלדת: חץ ימינה וחץ שמאלה להליכה, חץ למעלה או מקש הרווח לקפיצה. קפיצה נוספת באוויר פותחת את הבלונים: ממשיכים ללחוץ כדי לעלות, ועוזבים כדי לרדת לאט. קופצים אל חבילה כדי לבחור בה, או מקישים עליה. P או Esc להפסקה.',
+    keysTwo: 'במקלדת: מלו הולך עם A ו־D וקופץ עם W. לחיצה נוספת על W באוויר פותחת את הבלונים: ממשיכים ללחוץ כדי לעלות, ועוזבים כדי לרדת לאט. סאני עפה עם חץ ימינה וחץ שמאלה, וחץ למטה מניח קרשים, או משמיע רמז לפני שמוצאים את החבילה. P או Esc להפסקה.',
+    left: 'מלו שמאלה',
+    right_: 'מלו ימינה',
+    jump: 'קפיצה',
+    sunnyLeft: 'סאני שמאלה',
+    sunnyRight: 'סאני ימינה',
+    drop: 'הנחה או רמז',
+    bundleFound: (n, t) => `${heEq(n, t)}. זאת החבילה! עכשיו סאני מניחה ${heGroups(n, t)}.`,
+    bridgeBuilt: (n, t) => `${heEq(n, t)}. ${heGroups(n, t)} קרשים מגיעות בדיוק עד הגדה השנייה!`,
+    laidSoFar: (count, t) => `${heGroups(count, t)} זה ${count * t} עד עכשיו.`,
+    builtTogether: (n, t) => `${heEq(n, t)}. בניתם את הגשר ביחד!`,
+    overOutline: 'עפים אל מעל מסגרת מנוקדת ריקה, ואז מניחים.',
+    splash: 'פלאש! מלו שוב על היבשה, ושום דבר לא אבד.',
+    planks: (x) => `${x} קרשים`,
+    layOne: (t) => `הנחת קבוצה של ${t}`,
+    goOn: 'מעבר למקום הבא',
+    goHome: 'מעבר בגשר האחרון הביתה',
+    stars: (x) => `כוכבים שנמצאו: ${x}`,
+    riverLabel: 'הנהר, שורה לכל קבוצת קרשים',
+    visitedTitle: 'גשרים שנבנו',
+    visitedNone: 'עדיין אין. הנהר הראשון ממש קרוב.',
+    tripEnd: 'הקפתם את העולם!',
+    tripDone: (stops, stars, pair) => `${pair ? 'מלו וסאני בנו' : 'מלו בנה'} ${stops} גשרים${stars ? (stars === 1 ? ' ובדרך נמצא כוכב אחד' : ` ובדרך נמצאו ${stars} כוכבים`) : ''}. סוף סוף בבית.`,
+    tripAgain: 'יוצאים שוב לדרך',
+    restartTrip: 'להתחיל את המסע מחדש',
+    undoTrip: 'לחזור למסע שלי',
+  };
+
+  root.Texts = { en, he };
+})(globalThis);
+</script>
+<script>
+(function () {
+  'use strict';
+  const M = window.Maths;
+  let T = window.Texts.en; // current language; swapped by setLanguage
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => {
+    const node = Object.assign(document.createElement(tag), props);
+    node.append(...kids);
+    return node;
+  };
+  const ARROWS = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] };
+  const clamp = (x, low, high) => Math.min(high, Math.max(low, x));
+
+  /* Messages are stored as functions of the wording, so a language switch can redraw them. */
+  function drawMessage(box, message) {
+    box.replaceChildren(...(message ? [el('p', { className: message.kind, textContent: message.text(T) })] : []));
+  }
+
+  /* ---------- Motion, Mello's poses and music ---------- */
+
+  const stillness = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let motionChoice = null; // null follows the device setting
+  const calm = () => (motionChoice === null ? stillness.matches : !motionChoice);
+
+  /* Mello's established pixel art, 64 pixels a frame, facing right. */
+  const FRAME = 64;
+  const art = Object.fromEntries(Object.entries(window.MelloArt).map(([name, src]) => {
+    const image = new Image();
+    image.src = src;
+    image.addEventListener('load', () => wakeMello());
+    return [name, image];
+  }));
+
+  /* Mello standing beside the exercises and the step-by-step game */
+  const poses = ['menu-mello', 'practice-mello', 'step-mello', 'end-mello'].map((id) => ({ canvas: $(id), strip: 'idle', until: 0 }));
+  let paused = false; // the game's pause
+  let poseFrame = 0;
+  let poseTime = 0;
+  function pose(id, strip, seconds = 0) {
+    const mello = poses.find((p) => p.canvas.id === id);
+    mello.strip = strip;
+    mello.until = seconds ? performance.now() + seconds * 1000 : 0;
+    wakeMello();
+  }
+  function drawPoses(now) {
+    const still = calm();
+    poses.forEach((p) => {
+      if (!p.canvas.checkVisibility() || (paused && p.canvas.id === 'step-mello')) return;
+      if (!still && p.until && now > p.until) Object.assign(p, { strip: 'idle', until: 0 });
+      const ink = p.canvas.getContext('2d');
+      ink.clearRect(0, 0, FRAME, FRAME);
+      ink.drawImage(art[p.strip], (still ? 0 : Math.floor(now / 90) % 32) * FRAME, 0, FRAME, FRAME, 0, 0, FRAME, FRAME);
+      p.canvas.dataset.strip = p.strip;
+    });
+  }
+  function wakeMello() {
+    drawPoses(performance.now());
+    if (!poseFrame && !calm()) poseFrame = requestAnimationFrame(turnPoses);
+  }
+  function turnPoses(now) {
+    poseFrame = 0;
+    if (calm() || !poses.some((p) => p.canvas.checkVisibility())) return;
+    if (now - poseTime > 85) {
+      poseTime = now;
+      drawPoses(now);
+    }
+    poseFrame = requestAnimationFrame(turnPoses);
+  }
+
+  function drawSettings() {
+    document.documentElement.classList.toggle('calm', calm());
+    $('motion').setAttribute('aria-checked', String(!calm()));
+    $('motion').textContent = calm() ? T.motionOff : T.motionOn;
+    drawMusic();
+  }
+  $('motion').addEventListener('click', () => {
+    motionChoice = calm();
+    drawSettings();
+    wakeMello();
+  });
+  stillness.addEventListener('change', () => { drawSettings(); wakeMello(); });
+
+  /* A short tune written for this app and played by the browser itself, so there is no audio
+     file. It only ever starts from the music button. Notes are [MIDI number, beats]; 0 rests. */
+  const MELODY = [[76, 1], [79, 1], [81, 2], [79, 1], [76, 1], [72, 2], [74, 1], [77, 1], [81, 2], [79, 2], [74, 2],
+    [76, 1], [79, 1], [84, 2], [81, 1], [79, 1], [76, 2], [77, 1], [76, 1], [74, 1], [77, 1], [72, 3], [0, 1]];
+  const CHORDS = [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59],
+    [48, 55, 60, 64], [45, 52, 57, 60], [41, 50, 53, 57], [48, 55, 60, 64]];
+  const BEAT = 0.72;
+  const tune = { wanted: false, audio: null, out: null, timer: 0, next: 0,
+    phase: 'off', attempt: 0, away: document.hidden };
+
+  function drawMusic() {
+    const playing = tune.phase === 'playing';
+    const pending = tune.phase === 'starting';
+    const failed = tune.phase === 'failed';
+    const label = failed ? T.retryMusic : pending ? T.cancelMusic :
+      playing ? T.mute : tune.audio ? T.unmute : T.playMusic;
+    document.querySelectorAll('.music').forEach(button => { button.textContent = '♪ ' + label; });
+    $('volume-box').hidden = !playing;
+    $('music-help').hidden = !playing && !failed;
+    const status = failed ? T.musicFailed : pending ? T.startingMusic :
+      playing && Number($('volume').value) === 0 ? T.zeroVolume : '';
+    if ($('music-status').textContent !== status) $('music-status').textContent = status;
+  }
+  function note(midi, at, length, level, wave) {
+    const { audio, out } = tune;
+    const voice = audio.createOscillator();
+    const swell = audio.createGain();
+    voice.type = wave;
+    voice.frequency.value = 440 * 2 ** ((midi - 69) / 12);
+    swell.gain.setValueAtTime(0, at);
+    swell.gain.linearRampToValueAtTime(level, at + 0.04);
+    swell.gain.exponentialRampToValueAtTime(0.0008, at + length);
+    voice.connect(swell);
+    swell.connect(out);
+    voice.start(at);
+    voice.stop(at + length + 0.05);
+  }
+  function scheduleTune() {
+    // After a throttled timer, skip elapsed verses instead of scheduling a backlog.
+    if (tune.next < tune.audio.currentTime) tune.next = tune.audio.currentTime + 0.05;
+    while (tune.next < tune.audio.currentTime + 1.5) { // one whole verse at a time
+      let at = tune.next;
+      MELODY.forEach(([midi, beats]) => {
+        if (midi) note(midi, at, beats * BEAT + 0.5, 0.16, 'triangle');
+        at += beats * BEAT;
+      });
+      CHORDS.forEach((chord, bar) => chord.forEach((midi, i) => {
+        note(midi, tune.next + (bar * 4 + i) * BEAT, 2.4, 0.13, 'sine');
+      }));
+      tune.next = at;
+    }
+  }
+  function setLoudness() {
+    tune.out.gain.setTargetAtTime((Number($('volume').value) / 100) ** 2, tune.audio.currentTime, 0.05);
+  }
+  function releaseMusic(failed) {
+    ++tune.attempt;
+    clearInterval(tune.timer);
+    const audio = tune.audio;
+    if (audio) {
+      audio.onstatechange = audio.onerror = null;
+      try { tune.out?.disconnect(); } catch {}
+      try { Promise.resolve(audio.close()).catch(() => {}); } catch {}
+    }
+    Object.assign(tune, { audio: null, out: null, phase: failed ? 'failed' : 'off' });
+    if (failed) tune.wanted = false;
+    drawMusic();
+  }
+
+  function pauseMusic() {
+    const id = ++tune.attempt;
+    clearInterval(tune.timer);
+    tune.phase = 'off';
+    drawMusic();
+    if (!tune.audio) return;
+    // Silence the graph even if the browser refuses to suspend it.
+    try {
+      tune.out.gain.cancelScheduledValues(tune.audio.currentTime);
+      tune.out.gain.value = 0;
+      Promise.resolve(tune.audio.suspend()).catch(() => {
+        if (id === tune.attempt) releaseMusic(false);
+      });
+    } catch { releaseMusic(false); }
+  }
+
+  function startMusic() {
+    const id = ++tune.attempt;
+    const fail = () => { if (id === tune.attempt) releaseMusic(true); };
+    clearInterval(tune.timer);
+    tune.phase = 'starting';
+    drawMusic();
+    try {
+      if (!tune.audio) {
+        const audio = new (window.AudioContext || window.webkitAudioContext)();
+        tune.audio = audio;
+        tune.out = audio.createGain();
+        tune.out.gain.value = 0;
+        tune.out.connect(audio.destination);
+        tune.next = 0;
+        audio.onerror = () => { if (audio === tune.audio) releaseMusic(tune.wanted && !tune.away); };
+      }
+      const audio = tune.audio;
+      let resumed = false;
+      let lastTime = audio.currentTime;
+      let lastProgress = performance.now();
+      function check() {
+        if (id !== tune.attempt) return;
+        if (document.hidden) { background(); return; }
+        try {
+          if (audio.state === 'closed') return fail();
+          // A resume promise can remain pending. A running context can also stall.
+          if (!resumed || audio.state !== 'running' || audio.currentTime === lastTime) {
+            if (tune.phase === 'playing' && audio.state !== 'running') {
+              tune.phase = 'starting';
+              drawMusic();
+            }
+            if (performance.now() - lastProgress >= 4000) fail();
+            return;
+          }
+          lastProgress = performance.now();
+          lastTime = audio.currentTime;
+          if (tune.phase !== 'playing') {
+            setLoudness();
+            tune.phase = 'playing';
+            drawMusic();
+          }
+          scheduleTune();
+        } catch { fail(); }
+      }
+      audio.onstatechange = check;
+      // Keep resume in the tap handler, before any asynchronous work.
+      const result = audio.resume();
+      tune.timer = setInterval(check, 200);
+      Promise.resolve(result).then(() => { resumed = true; check(); }, fail);
+    } catch { fail(); }
+  }
+  document.querySelectorAll('.music').forEach(button => button.addEventListener('click', () => {
+    tune.wanted = !tune.wanted;
+    if (tune.wanted) startMusic();
+    else pauseMusic();
+  }));
+  $('volume').addEventListener('input', () => {
+    if (tune.phase !== 'playing') return;
+    try { setLoudness(); drawMusic(); } catch { releaseMusic(true); }
+  });
+  function background() {
+    if (tune.away) return;
+    tune.away = true;
+    if (tune.wanted) pauseMusic();
+  }
+  function foreground() {
+    if (!tune.away || document.hidden) return;
+    tune.away = false;
+    if (tune.wanted) startMusic();
+  }
+  document.addEventListener('visibilitychange', () => document.hidden ? background() : foreground());
+  window.addEventListener('pagehide', background);
+  window.addEventListener('pageshow', foreground);
+
+  /* ---------- Practice ---------- */
+
+  const DARK_RODS = [2, 4, 6, 7, 8, 9];
+  const state = {
+    tables: [2],
+    deck: null,
+    fact: null,
+    done: false,
+    tries: 0,
+    hinted: false,
+    message: null,
+    progress: M.emptyProgress(),
+    cleared: null, // progress kept briefly so clearing can be undone
+  };
+
+  function stageTitle() {
+    const { tables } = state;
+    if (!tables.length) return T.stageNone;
+    if (tables.length === 1) return T.stageOne(tables[0]);
+    return tables.length === M.NUMBERS.length ? T.stageAll : T.stageMixed(tables);
+  }
+
+  function drawStage() {
+    const { fact, done } = state;
+    $('stage-title').textContent = stageTitle();
+    $('stage-empty').hidden = Boolean(fact);
+    $('form').hidden = $('feedback').hidden = !fact;
+    if (!fact) return;
+    const open = !$('hint').hidden;
+    $('q-visual').textContent = `${fact.n} × ${fact.t} =`;
+    $('q-spoken').textContent = T.spoken(fact.n, fact.t);
+    $('q-groups').textContent = T.groups(fact.n, fact.t);
+    $('submit').textContent = done ? T.next : T.check;
+    $('hint-btn').hidden = done;
+    $('hint-btn').textContent = open ? T.hideHint : T.showHint;
+    $('hint-btn').setAttribute('aria-expanded', String(open));
+    drawMessage($('feedback'), state.message);
+  }
+
+  function nextQuestion() {
+    Object.assign(state, { fact: state.deck.next(), done: false, tries: 0, hinted: false, message: null });
+    $('answer').value = '';
+    pose('practice-mello', 'idle');
+    $('answer').readOnly = false;
+    $('hint').hidden = true;
+    drawStage();
+  }
+
+  function say(kind, text) {
+    state.message = { kind, text };
+    drawMessage($('feedback'), state.message);
+  }
+
+  function checkAnswer() {
+    const { fact } = state;
+    const input = $('answer');
+    const parsed = M.parseAnswer(input.value);
+    if (!parsed.ok) {
+      say('note', (t) => t[parsed.reason]);
+    } else if (parsed.value === M.product(fact)) {
+      const unaided = state.tries === 0 && !state.hinted;
+      finish(unaided ? 'unaided' : 'helped', 'yes', (t) => (unaided ? t.right : t.rightHelped)(fact.n, fact.t));
+    } else {
+      state.tries++;
+      const miss = M.explainMiss(fact, parsed.value);
+      say('note', (t) => t.miss[miss.kind](miss));
+      input.select();
+    }
+  }
+
+  function finish(result, kind, text) {
+    state.done = true;
+    state.cleared = null;
+    state.progress = M.recordResult(state.progress, state.fact, result);
+    if (result !== 'unaided') state.deck.revisit(state.fact);
+    state.message = { kind, text };
+    $('answer').readOnly = true;
+    pose('practice-mello', result === 'shown' ? 'idle' : 'dance', 3);
+    if (!$('hint').hidden) drawHint(false);
+    drawStage();
+    drawProgress();
+  }
+
+  function drawHint(grow) {
+    const { fact, done } = state;
+    const { totals, tip } = M.hintFor(fact);
+    $('hint-title').textContent = T.hintTitle(fact.n, fact.t);
+    $('hint-sum').textContent = T.hintSum(fact.n, fact.t, done ? M.product(fact) : '?');
+    $('hint-tip').textContent = T.tip[tip](fact.n, fact.t);
+    $('reveal').hidden = done;
+
+    $('rods').hidden = !totals.length;
+    $('rods').className = grow ? 'rods grow' : 'rods';
+    $('rods').replaceChildren(...totals.map((total, i) => {
+      const last = i === totals.length - 1;
+      const rod = el('span', { className: DARK_RODS.includes(fact.t) ? 'rod dark' : 'rod' });
+      rod.setAttribute('aria-hidden', 'true');
+      rod.style.setProperty('--rod', `var(--r${fact.t})`);
+      rod.style.setProperty('--n', fact.t || 3);
+      rod.append(...(fact.t ? Array.from({ length: fact.t }, () => el('i')) : [el('b', { textContent: T.emptyRod })]));
+      const row = el('li', { className: last ? 'latest' : '' }, rod,
+        el('span', { className: 'total', textContent: last && !done ? '?' : total }));
+      row.style.setProperty('--i', i);
+      return row;
+    }));
+  }
+
+  function drawProgress() {
+    const { solved, unaided, revisit } = state.progress;
+    const any = solved > 0 || revisit.length > 0;
+    $('progress-empty').hidden = any;
+    $('progress-body').hidden = !any;
+    $('p-solved').textContent = solved;
+    $('p-unaided').textContent = unaided;
+    $('revisit-box').hidden = !revisit.length;
+    $('revisit').replaceChildren(...revisit.map((f) => el('li', { textContent: T.times(f.n, f.t) })));
+    $('reset').hidden = !any && !state.cleared;
+    $('reset').textContent = state.cleared ? T.undoClear : T.clear;
+  }
+
+  // Listens to the button, not the form: Enter presses it too, and some hosted pages block form submission.
+  $('submit').addEventListener('click', (event) => {
+    event.preventDefault();
+    if (state.done) {
+      nextQuestion();
+      $('announce').textContent = $('q-spoken').textContent;
+    } else {
+      $('announce').textContent = '';
+      checkAnswer();
+    }
+    $('answer').focus();
+  });
+  $('hint-btn').addEventListener('click', () => {
+    const open = $('hint').hidden;
+    if (open) {
+      state.hinted = true;
+      drawHint(true);
+    }
+    $('hint').hidden = !open;
+    drawStage();
+  });
+  $('reveal').addEventListener('click', () => {
+    const { fact } = state;
+    finish('shown', 'note', (t) => t.revealed(fact.n, fact.t));
+    $('answer').value = M.product(fact);
+    $('submit').focus();
+  });
+  $('reset').addEventListener('click', () => {
+    [state.progress, state.cleared] = state.cleared
+      ? [state.cleared, null]
+      : [M.emptyProgress(), state.progress];
+    drawProgress();
+  });
+
+  /* Choosing tables */
+
+  /* One table (radio tiles) or a mix (tick-box tiles). Used by practice and the self-test. */
+  function createChooser({ prefix, modeName, tileName, current, onChoose }) {
+    let mode = 'one';
+    const inputs = M.NUMBERS.map((n) => {
+      const input = el('input', { type: 'radio', name: tileName, value: n });
+      const tile = el('label', { className: n ? 'tile' : 'tile zero' }, input, el('span', { textContent: n }));
+      tile.style.setProperty('--n', n);
+      tile.style.setProperty('--rod', `var(--r${n})`);
+      $(`${prefix}tiles`).append(tile);
+      input.addEventListener('change', () => choose(inputs.filter((t) => t.checked).map((t) => Number(t.value))));
+      return input;
+    });
+
+    function choose(tables) {
+      const mixed = mode === 'mixed';
+      // Untick everything first: ticked boxes turning into radios would untick each other.
+      inputs.forEach((input) => { input.checked = false; });
+      inputs.forEach((input) => {
+        input.type = mixed ? 'checkbox' : 'radio';
+        input.checked = tables.includes(Number(input.value));
+      });
+      $(`${prefix}mix-actions`).hidden = !mixed;
+      onChoose(tables);
+    }
+
+    document.querySelectorAll(`input[name="${modeName}"]`).forEach((input) => input.addEventListener('change', () => {
+      mode = input.value;
+      choose(mode === 'one' ? [current()] : inputs.filter((t) => t.checked).map((t) => Number(t.value)));
+    }));
+    $(`${prefix}pick-all`).addEventListener('click', () => choose(M.NUMBERS.slice()));
+    $(`${prefix}pick-none`).addEventListener('click', () => choose([]));
+    return { choose, inputs };
+  }
+
+  const practiceChooser = createChooser({
+    prefix: '',
+    modeName: 'mode',
+    tileName: 'table',
+    current: () => (state.fact ? state.fact.t : 2),
+    onChoose(tables) {
+      state.tables = tables;
+      state.deck = M.createDeck(tables);
+      // Keep a question already in progress if it still belongs to the choice.
+      if (!state.fact || state.done || !tables.includes(state.fact.t)) nextQuestion();
+      else drawStage();
+    },
+  });
+  $('jump').addEventListener('click', (event) => {
+    event.preventDefault(); // keeps the language in the address
+    $('choose').focus({ preventScroll: true });
+    $('choose').scrollIntoView();
+  });
+
+  /* ---------- Self-test ---------- */
+
+  const quiz = {
+    phase: 'setup', // 'setup', 'run' or 'done'
+    tables: [2],
+    facts: [],
+    answers: [], // exactly what was typed, so going back shows it again
+    at: 0,
+    message: null,
+    need: null,
+  };
+  const quizChooser = createChooser({
+    prefix: 'test-',
+    modeName: 'test-mode',
+    tileName: 'test-table',
+    current: () => (quiz.tables.length ? quiz.tables[0] : 2),
+    onChoose(tables) {
+      quiz.tables = tables;
+      quiz.need = null;
+      drawTest();
+    },
+  });
+
+  function drawTest() {
+    const { phase, facts, at } = quiz;
+    $('test-setup').hidden = phase !== 'setup';
+    $('test-form').hidden = phase !== 'run';
+    $('test-results').hidden = phase !== 'done';
+    $('count-5').textContent = T.testCount(5);
+    $('count-10').textContent = T.testCount(10);
+    drawMessage($('test-need'), quiz.need);
+    drawMessage($('test-message'), quiz.message);
+    if (phase === 'run') {
+      const { n, t } = facts[at];
+      $('test-step').textContent = T.testStep(at + 1, facts.length);
+      $('tq-visual').textContent = `${n} × ${t} =`;
+      $('tq-spoken').textContent = T.spoken(n, t);
+      $('test-next').textContent = at === facts.length - 1 ? T.testFinish : T.testNext;
+      $('test-back').hidden = at === 0;
+    }
+    if (phase === 'done') drawResults();
+  }
+
+  function drawResults() {
+    const { items, right, total, verdict } = M.scoreTest(quiz.facts, quiz.answers);
+    const missed = items.filter((item) => !item.right);
+    const known = items.filter((item) => item.right);
+    $('score').textContent = T.score(right, total);
+    $('verdict').textContent = T.verdict[verdict];
+    $('missed-box').hidden = $('test-retry').hidden = !missed.length;
+    $('known-box').hidden = !known.length;
+    $('missed').replaceChildren(...missed.map(({ fact: { n, t }, given }) => el('li', {},
+      el('strong', { textContent: T.equation(n, t) }),
+      el('span', { className: 'given soft', textContent: given === null ? T.leftBlank : T.given(given) }),
+      el('p', { textContent: T.tip[M.hintFor({ n, t }).tip](n, t) }))));
+    $('known').replaceChildren(...known.map(({ fact: { n, t } }) => el('li', { textContent: T.equation(n, t) })));
+  }
+
+  function startTest(facts) {
+    Object.assign(quiz, { phase: 'run', facts, answers: facts.map(() => ''), at: 0 });
+    showTestQuestion();
+  }
+
+  function showTestQuestion() {
+    quiz.message = null;
+    $('test-answer').value = quiz.answers[quiz.at];
+    drawTest();
+    $('test-announce').textContent = `${$('test-step').textContent}. ${$('tq-spoken').textContent}`;
+    $('test-answer').focus();
+    $('test-answer').select();
+  }
+
+  function moveOn() {
+    if (quiz.at < quiz.facts.length - 1) {
+      quiz.at++;
+      showTestQuestion();
+      return;
+    }
+    quiz.phase = 'done';
+    drawTest();
+    $('score').focus();
+  }
+
+  $('test-start').addEventListener('click', () => {
+    if (!quiz.tables.length) {
+      quiz.need = { kind: 'note', text: (t) => t.testNeedsTable };
+      drawTest();
+      return;
+    }
+    startTest(M.buildTest(quiz.tables, Number(document.querySelector('input[name="test-count"]:checked').value)));
+  });
+  $('test-next').addEventListener('click', (event) => { // Enter presses it too, as in practice
+    event.preventDefault();
+    const typed = $('test-answer').value;
+    const parsed = M.parseAnswer(typed);
+    if (parsed.ok) {
+      quiz.answers[quiz.at] = typed;
+      moveOn();
+    } else {
+      quiz.message = { kind: 'note', text: (t) => (parsed.reason === 'blank' ? t.testBlank : t.digits) };
+      drawTest();
+      $('test-answer').focus();
+    }
+  });
+  $('test-back').addEventListener('click', () => {
+    quiz.answers[quiz.at] = $('test-answer').value;
+    quiz.at--;
+    showTestQuestion();
+  });
+  $('test-skip').addEventListener('click', () => {
+    quiz.answers[quiz.at] = '';
+    moveOn();
+  });
+  function backToSetup() {
+    quiz.phase = 'setup';
+    drawTest();
+    $('test-start').focus();
+  }
+  $('test-stop').addEventListener('click', backToSetup);
+  $('test-again').addEventListener('click', backToSetup);
+  $('test-retry').addEventListener('click', () => {
+    const { items } = M.scoreTest(quiz.facts, quiz.answers);
+    startTest(M.shuffle(items.filter((item) => !item.right).map((item) => item.fact)));
+  });
+
+  /* ---------- Mello's World Adventure ---------- */
+
+  const PLACES = [
+    { icon: '🎡', sky: '#cfe3f5', hill: '#a9c4dd', land: '#7fae6b' },
+    { icon: '🏔️', sky: '#d9ecfb', hill: '#b9cbe0', land: '#8dbb7c' },
+    { icon: '🐪', sky: '#fbe7c3', hill: '#efcf94', land: '#dcb068' },
+    { icon: '🦁', sky: '#fde3bd', hill: '#d9bd7c', land: '#b5a04f' },
+    { icon: '🗼', sky: '#f7dcea', hill: '#d9b6cf', land: '#86b37a' },
+    { icon: '🗽', sky: '#cfeaf0', hill: '#a3c8d3', land: '#8fae86' },
+    { icon: '🐘', sky: '#fdeccb', hill: '#eac48f', land: '#9db35a' },
+    { icon: '🐼', sky: '#dcefe2', hill: '#a9cfb8', land: '#6fa56b' },
+    { icon: '🌋', sky: '#cdeefa', hill: '#93cbc1', land: '#5f9f6a' },
+    { icon: '🦘', sky: '#fde3cd', hill: '#e0a77e', land: '#c77a4a' },
+    { icon: '🐧', sky: '#dff1fb', hill: '#bcd5e8', land: '#eef6fb' },
+    { icon: '🦜', sky: '#dff0d2', hill: '#a2c992', land: '#4f8f4a' },
+  ];
+  const ROUTES = { // which places each journey visits, in order
+    short: [0, 1, 2, 3, 4, 5],
+    long: [0, 1, 2, 3, 6, 7, 4, 8, 5],
+    grand: [0, 1, 2, 3, 6, 7, 4, 8, 9, 10, 11, 5],
+  };
+  const LAND = 600; // ground before each river
+  const PLANK = 16;
+  const WIDE = 480; // bigger rivers use narrower planks, so none is wider than this
+  const VIEW = 320; // height of the scene in its own units
+  const GROUND = 255;
+  const BUNDLES = [370, 450, 530]; // from the start of each stop
+  const BUNDLE_BOTTOM = 162;
+  const LEDGES = [{ x: 150, w: 80, y: 207 }, { x: 245, w: 75, y: 160 }];
+  const STARS = [[190, 178], [282, 100], [600, 105]];
+  const SPEED = 190;
+  const CLOUD = { x: 290, y: 38 }; // holds a picture clue, reached with the balloons
+
+  let trip = null;
+  let oldTrip = null; // kept so starting again can be undone
+  let together = false;
+  let walking = !calm(); // calmer step-by-step version first when less motion is asked for
+
+  let journey = 'short';
+
+  function newTrip() {
+    const stops = M.planTrip(journey);
+    let x = 0;
+    stops.forEach((stop, i) => {
+      const total = M.product(stop.fact);
+      const plank = Math.min(PLANK, WIDE / total);
+      const river = x + LAND;
+      Object.assign(stop, { place: ROUTES[journey][i], x, plank, river, end: river + total * plank, bridge: M.newRiver(stop.fact) });
+      x = stop.end;
+    });
+    trip = { journey, stops, at: 0, stars: new Set(), hint: false, message: null, wrong: null, builtAt: 0, done: false };
+    placePlayers();
+  }
+
+  const here = () => trip.stops[trip.at];
+  const tell = (kind, text) => { trip.message = { kind, text }; };
+
+  function choose(value) {
+    const stop = here();
+    if (lesson.open) closeLesson();
+    if (trip.done || stop.bridge.phase !== 'choose') return;
+    oldTrip = null;
+    const { n, t } = stop.fact;
+    stop.bridge = M.chooseBundle(stop.bridge, stop.fact, value, together);
+    if (stop.bridge.phase === 'choose') {
+      const miss = M.explainBundle(stop.fact, value);
+      trip.wrong = { value, at: performance.now() };
+      tell('note', (T_) => T_.miss[miss.kind](miss));
+    } else {
+      trip.wrong = null;
+      trip.builtAt = performance.now();
+      tell('yes', (T_) => (stop.bridge.phase === 'build' ? T_.bundleFound : T_.bridgeBuilt)(n, t));
+    }
+    drawTrip();
+  }
+
+  function lay(slot) {
+    const stop = here();
+    const before = stop.bridge;
+    stop.bridge = M.layGroup(before, slot);
+    if (stop.bridge === before) {
+      tell('note', (T_) => T_.overOutline);
+    } else {
+      const count = M.laidCount(stop.bridge);
+      const done = stop.bridge.phase === 'cross';
+      tell('yes', (T_) => (done ? T_.builtTogether(stop.fact.n, stop.fact.t) : T_.laidSoFar(count, stop.fact.t)));
+    }
+    drawTrip();
+  }
+
+  function arrive() {
+    if (trip.at < trip.stops.length - 1) {
+      trip.at++;
+      trip.message = null;
+    } else {
+      trip.done = true;
+      trip.message = null;
+    }
+    trip.hint = false;
+    trip.wrong = null;
+    drawTrip();
+    if (trip.done) $('trip-end-title').focus();
+  }
+
+  function showTripHint() {
+    if (here().bridge.phase !== 'choose') return;
+    trip.hint = true;
+    const { n, t } = here().fact;
+    const hint = M.bridgeHint(here().fact);
+    tell('note', (T_) => `${n > 5 ? '' : `${T_.hintSum(n, t, '?')} `}${T_.bridgeTip[hint.kind](hint)}`);
+    drawTrip();
+  }
+
+  /* The tutorial: each step finishes when the player has done it, or with the Next button */
+  const lesson = { open: walking, at: 0, done: false, from: 0, fromSunny: 0, timer: 0 };
+  const lessonSteps = () => {
+    if (!walking) return ['pick', 'help'];
+    return ['walk', 'jump', 'balloon', 'glide', ...(together ? ['sunny'] : []), 'bundle'];
+  };
+  function drawLesson() {
+    const steps = lessonSteps();
+    const open = lesson.open && !trip.done;
+    $('lesson').hidden = !open;
+    $('view-game').classList.toggle('learning', open && walking);
+    $('lesson-open').hidden = lesson.open || trip.done;
+    if (!open) return;
+    const step = steps[lesson.at];
+    const { title, say, keys, touch } = T.lessons[step];
+    $('lesson-title').textContent = T.lessonStep(lesson.at + 1, steps.length, title);
+    $('lesson-say').textContent = say;
+    $('lesson-how').hidden = !keys;
+    $('lesson-keys').textContent = keys ? keys[together ? 1 : 0] : '';
+    $('lesson-touch').textContent = touch || '';
+    $('lesson-next').textContent = lesson.at === steps.length - 1 ? T.lessonEnd : T.testNext;
+    $('lesson-back').hidden = lesson.at === 0;
+    $('lesson-done').textContent = lesson.done ? T.lessonDone : '';
+  }
+  function showLesson(at) {
+    clearTimeout(lesson.timer);
+    Object.assign(lesson, { open: true, at, done: false, from: mello.x, fromSunny: sunny.x });
+    drawTrip();
+  }
+  function closeLesson() {
+    clearTimeout(lesson.timer);
+    lesson.open = false;
+    drawTrip();
+  }
+  function nextLesson() {
+    if (lesson.at < lessonSteps().length - 1) showLesson(lesson.at + 1);
+    else {
+      closeLesson();
+      (walking ? $('stage') : $('trip-hint')).focus({ preventScroll: true });
+    }
+  }
+  /* Called by the scene whenever a skill is used; only the current step counts. */
+  function learned(step) {
+    if (!lesson.open || lesson.done || lessonSteps()[lesson.at] !== step) return;
+    lesson.done = true;
+    drawLesson();
+    lesson.timer = setTimeout(nextLesson, 1600);
+  }
+  $('lesson-open').addEventListener('click', () => {
+    showLesson(0);
+    $('lesson-next').focus({ preventScroll: true });
+  });
+  $('lesson-next').addEventListener('click', nextLesson);
+  $('lesson-back').addEventListener('click', () => {
+    showLesson(lesson.at - 1);
+    $('lesson-next').focus({ preventScroll: true });
+  });
+  $('lesson-skip').addEventListener('click', () => {
+    closeLesson();
+    $('lesson-open').focus({ preventScroll: true });
+  });
+
+  /* Text, buttons and the step-by-step version */
+  function drawTrip() {
+    const stop = here();
+    const { fact: { n, t }, bridge, options } = stop;
+    const place = T.places[stop.place];
+    const count = M.laidCount(bridge);
+    const last = trip.at === trip.stops.length - 1;
+    const doing = !trip.done;
+
+    $('who').textContent = !together || !doing ? '' : bridge.phase === 'build' ? T.sunnyTurn : bridge.phase === 'choose' ? T.melloTurn : T.bothTurn;
+    $('who').hidden = !$('who').textContent;
+    $('trip-ask').textContent = {
+      choose: T.askTotal(place, n, t, T.either(options)),
+      build: T.askBuild(count, n, t),
+      cross: last ? T.askHome : T.askCross,
+    }[bridge.phase];
+    const reading = lesson.open && walking; // the tutorial takes the place of the question
+    $('trip-talk').hidden = $('trip-message').hidden = !doing || reading;
+    $('trip-hint').textContent = walking ? T.showHint : T.flyHint;
+    drawLesson();
+    $('keys').hidden = !walking;
+    $('trip-hint').disabled = bridge.phase !== 'choose';
+    drawMessage($('trip-message'), trip.message);
+
+    $('play').hidden = !doing || !walking;
+    $('play').classList.toggle('duo', together);
+    $('keys').textContent = together ? T.keysTwo : T.keysOne;
+    $('pad-2').hidden = !together;
+    $('pad-1-name').hidden = !together;
+    $('shared-note').hidden = !together;
+
+    $('steps').hidden = !doing || walking;
+    $('step-river').replaceChildren(...bridge.laid.map((order, i) => {
+      const rod = el('span', { className: `rod${order ? '' : ' open'}${DARK_RODS.includes(t) ? ' dark' : ''}` });
+      rod.setAttribute('aria-hidden', 'true');
+      rod.style.setProperty('--rod', `var(--r${t})`);
+      rod.style.setProperty('--n', t);
+      rod.append(...Array.from({ length: t }, () => el('i')));
+      const label = order ? order * t : trip.hint && i < n - 1 ? (i + 1) * t : '?';
+      return el('li', {}, rod, el('span', { className: 'total', textContent: label }));
+    }));
+    $('step-choices').hidden = bridge.phase !== 'choose';
+    $('step-choices').replaceChildren(...options.map((value) => {
+      const button = el('button', { type: 'button', className: 'btn', textContent: T.planks(value) });
+      button.addEventListener('click', () => {
+        choose(value);
+        const next = { choose: null, build: $('step-lay'), cross: $('step-cross') }[here().bridge.phase];
+        (next || $('step-choices').children[options.indexOf(value)]).focus();
+      });
+      return button;
+    }));
+    $('step-lay').hidden = bridge.phase !== 'build';
+    $('step-lay').textContent = T.layOne(t);
+    $('step-cross').hidden = bridge.phase !== 'cross';
+    $('step-cross').textContent = last ? T.goHome : T.goOn;
+
+    $('trip-end').hidden = doing;
+    $('trip-longer').hidden = trip.journey === 'grand';
+    $('trip-end-text').textContent = T.tripDone(trip.stops.length, trip.stars.size, together);
+    const visited = trip.stops.filter((s) => s.bridge.phase === 'cross');
+    $('visited-none').hidden = visited.length > 0;
+    $('visited').replaceChildren(...visited.map((s) => {
+      const icon = el('span', { textContent: PLACES[s.place].icon });
+      icon.setAttribute('aria-hidden', 'true');
+      return el('li', {}, icon, ` ${T.places[s.place]}: ${T.equation(s.fact.n, s.fact.t)}`);
+    }));
+    pose('step-mello', bridge.phase === 'cross' ? 'dance' : trip.hint ? 'balloon' : 'idle');
+    pose('end-mello', 'dance');
+    drawPause();
+    drawStars();
+    const begun = visited.length > 0 || trip.at > 0;
+    $('trip-restart').hidden = trip.done || (!begun && !oldTrip);
+    $('trip-restart').textContent = oldTrip ? T.undoTrip : T.restartTrip;
+    runScene();
+  }
+
+  function drawStars() {
+    $('stars').hidden = !trip.stars.size && (!walking || trip.done);
+    $('stars').textContent = T.stars(trip.stars.size);
+  }
+
+  $('step-lay').addEventListener('click', () => {
+    lay(here().bridge.laid.indexOf(0));
+    if (here().bridge.phase === 'cross') $('step-cross').focus();
+  });
+  $('step-cross').addEventListener('click', () => {
+    arrive();
+    if (!trip.done) $('step-choices').firstChild.focus();
+  });
+  $('trip-hint').addEventListener('click', showTripHint);
+  function restart() {
+    const kept = trip;
+    newTrip();
+    oldTrip = kept; // so it can be undone
+    tell('note', (T_) => T_.restarted);
+    drawTrip();
+  }
+  $('trip-restart').addEventListener('click', () => {
+    if (!oldTrip) {
+      restart();
+      return;
+    }
+    bringBack();
+  });
+
+  function bringBack() {
+    trip = oldTrip;
+    oldTrip = null;
+    journey = trip.journey;
+    if (!together && here().bridge.phase === 'build') here().bridge = M.fullBridge(here().bridge);
+    showJourney();
+    placePlayers();
+    drawTrip();
+  }
+  const showJourney = () => document.querySelectorAll('input[name="journey"]').forEach((input) => { input.checked = input.value === journey; });
+  document.querySelectorAll('input[name="journey"]').forEach((input) => input.addEventListener('change', () => {
+    const begun = !trip.done && (trip.at > 0 || here().bridge.phase !== 'choose');
+    journey = input.value;
+    if (begun) restart();
+    else if (oldTrip && oldTrip.journey === journey) { // changed their mind: nothing is lost
+      bringBack();
+      tell('note', (T_) => T_.broughtBack);
+      drawTrip();
+    } else {
+      newTrip();
+      if (oldTrip) tell('note', (T_) => T_.restarted);
+      drawTrip();
+    }
+  }));
+
+  /* Pausing freezes the scene and sets everything but the pause panel aside. Music is separate. */
+  function setPaused(on) {
+    paused = on;
+    letGo();
+    drawPause();
+    runScene();
+    wakeMello();
+    (on ? $('resume') : walking ? $('stage') : $('pause')).focus({ preventScroll: true });
+  }
+  function drawPause() {
+    $('paused').hidden = !paused;
+    $('pause').hidden = paused || trip.done;
+    document.querySelectorAll('.game-options, #lesson, #lesson-open, #trip-talk, #play, #steps, #trip-restart')
+      .forEach((part) => { part.inert = paused; });
+  }
+  $('pause').addEventListener('click', () => setPaused(true));
+  $('resume').addEventListener('click', () => setPaused(false));
+  $('pause-restart').addEventListener('click', () => {
+    restart();
+    setPaused(false);
+  });
+  $('pause-menu').addEventListener('click', () => showView('menu', $('menu-game')));
+  $('arena').addEventListener('keydown', (event) => {
+    if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.code === 'KeyP' || event.code === 'Escape') {
+      event.preventDefault();
+      setPaused(!paused);
+    }
+  });
+  function setOff() {
+    oldTrip = null;
+    newTrip();
+    drawTrip();
+    (walking ? $('stage') : $('step-choices').firstChild).focus();
+  }
+  $('trip-again').addEventListener('click', setOff);
+  $('trip-longer').addEventListener('click', () => {
+    journey = { short: 'long', long: 'grand' }[trip.journey];
+    showJourney();
+    setOff();
+  });
+  document.querySelectorAll('input[name="players"]').forEach((input) => input.addEventListener('change', () => {
+    together = input.value === 'two';
+    const stop = here();
+    if (!together && stop.bridge.phase === 'build') stop.bridge = M.fullBridge(stop.bridge);
+    if (lesson.open) showLesson(0);
+    else drawTrip();
+  }));
+  document.querySelectorAll('input[name="pace"]').forEach((input) => {
+    input.checked = (input.value === 'walk') === walking;
+    input.addEventListener('change', () => {
+      walking = input.value === 'walk';
+      placePlayers();
+      if (lesson.open) showLesson(0);
+      else drawTrip();
+    });
+  });
+
+  /* The moving scene. x grows to the right in every language, matching the arrow buttons. */
+  const canvas = $('scene');
+  const pen = canvas.getContext('2d');
+  const rodColour = (t) => getComputedStyle(document.documentElement).getPropertyValue(`--r${t}`).trim();
+  const mello = { x: 0, y: GROUND, vy: 0, facing: 1, grounded: true, flying: false, coyote: 0, stride: 0, tall: 48 };
+  const sunny = { x: 0, facing: 1 };
+  const held = { left: false, right: false, up: false, left2: false, right2: false };
+  let jumpAsked = 0;
+  let camera = null;
+  let width = 480;
+  let frame = 0;
+  let before = 0;
+  let spare = 0;
+
+  function placePlayers() {
+    const stop = here();
+    mello.x = stop.bridge.phase === 'choose' ? stop.x + 125 : stop.river - 50;
+    Object.assign(mello, { y: GROUND, vy: 0, grounded: true, flying: false, facing: 1 });
+    sunny.x = mello.x + 60;
+    Object.assign(lesson, { from: mello.x, fromSunny: sunny.x });
+    camera = null;
+    letGo();
+  }
+  function letGo() {
+    Object.keys(held).forEach((k) => { held[k] = false; });
+    jumpAsked = 0;
+  }
+
+  /* Height of the ground under x, or null over open water. */
+  function floorAt(x) {
+    const stop = trip.stops.find((s) => x > s.river && x < s.end);
+    if (!stop) return GROUND;
+    const slot = Math.floor((x - stop.river) / (stop.fact.t * stop.plank));
+    return stop.bridge.laid[slot] ? GROUND : null;
+  }
+
+  function tick(dt) {
+    const stop = here();
+    const run = (held.right ? 1 : 0) - (held.left ? 1 : 0);
+    const finish = trip.stops[trip.stops.length - 1].end;
+    const oldY = mello.y;
+    if (run) mello.facing = run;
+    mello.x = clamp(mello.x + run * SPEED * dt, 16, finish + 190);
+    mello.stride = run && mello.grounded ? mello.stride + dt * 11 : 0;
+    mello.coyote = mello.grounded ? 0.1 : mello.coyote - dt;
+    jumpAsked -= dt;
+    if (jumpAsked > 0 && mello.coyote > 0) {
+      mello.vy = -520;
+      mello.coyote = 0;
+      jumpAsked = 0;
+      learned('jump');
+    } else if (jumpAsked > 0 && !mello.grounded && !mello.flying) { // second jump: out come the balloons
+      mello.flying = true;
+      mello.vy = Math.min(mello.vy, -240);
+      mello.lift = mello.y;
+      jumpAsked = 0;
+      learned('balloon');
+    }
+    if (mello.flying) {
+      mello.vy += ((held.up ? -125 : 80) - mello.vy) * Math.min(1, dt * 5);
+      if (held.up && mello.lift - mello.y > 30) mello.rose = true;
+    } else {
+      mello.vy += 1500 * dt;
+    }
+    mello.y += mello.vy * dt;
+    if (mello.flying && mello.y < 78) { // the top of the sky
+      mello.y = 78;
+      mello.vy = 0;
+    }
+    // An ordinary jump can't clear a river either: without a bridge it ends in the water
+    if (stop.bridge.phase !== 'cross') mello.x = Math.min(mello.x, stop.end - 6);
+    if (mello.flying && stop.bridge.phase !== 'cross' && mello.x > stop.river - 14) { // rivers need their bridge
+      mello.x = Math.max(stop.river - 14, mello.x - 400 * dt);
+      if (!stop.breeze) {
+        stop.breeze = true;
+        tell('note', (T_) => T_.needsBridge);
+        drawTrip();
+      }
+    }
+    if (run && Math.abs(mello.x - lesson.from) > 70) learned('walk');
+
+    let floor = floorAt(mello.x);
+    if (floor !== null && oldY > floor + 1) floor = null; // already in the water
+    if (mello.vy >= 0) {
+      trip.stops.forEach((s) => LEDGES.forEach((l) => {
+        const over = mello.x > s.x + l.x - 8 && mello.x < s.x + l.x + l.w + 8;
+        if (over && oldY <= l.y + 1 && mello.y >= l.y) floor = l.y;
+      }));
+    }
+    mello.grounded = floor !== null && mello.vy >= 0 && mello.y >= floor;
+    if (mello.grounded) {
+      mello.y = floor;
+      mello.vy = 0;
+      mello.flying = false; // landing puts the balloons away
+      if (mello.rose) learned('glide');
+      mello.rose = false;
+    }
+    if (mello.y > GROUND + 45) { // a splash, then straight back to dry land
+      mello.x = stop.river - 45;
+      Object.assign(mello, { y: GROUND, vy: 0, grounded: true, flying: false });
+      tell('note', (T_) => T_.splash);
+      drawTrip();
+    }
+
+    const top = mello.y - mello.tall;
+    if (stop.bridge.phase === 'choose' && mello.vy < 0 && top <= BUNDLE_BOTTOM && oldY - mello.tall > BUNDLE_BOTTOM - 14) {
+      const hit = BUNDLES.findIndex((x) => Math.abs(stop.x + x - mello.x) < 34);
+      if (hit >= 0) {
+        mello.vy = 40;
+        if (!trip.wrong || performance.now() - trip.wrong.at > 900) choose(stop.options[hit]);
+      }
+    }
+
+    if (!stop.clue && mello.y - mello.tall < 88 && Math.abs(stop.x + CLOUD.x - mello.x) < 55) {
+      stop.clue = true;
+      if (!lesson.open) showTripHint();
+    }
+
+    if (together) {
+      const fly = (held.right2 ? 1 : 0) - (held.left2 ? 1 : 0);
+      if (fly) sunny.facing = fly;
+      if (fly && Math.abs(sunny.x - lesson.fromSunny) > 50) learned('sunny');
+      const building = stop.bridge.phase === 'build';
+      const low = building ? stop.river - 120 : mello.x - width / 2 + 20;
+      const high = building ? stop.end + 60 : mello.x + width / 2 - 20;
+      sunny.x = clamp(sunny.x + fly * SPEED * 1.2 * dt, low, high);
+    }
+
+    trip.stops.forEach((s, i) => STARS.forEach(([dx, y], j) => {
+      const id = `${i}-${j}`;
+      if (trip.stars.has(id)) return;
+      const byMello = Math.abs(s.x + dx - mello.x) < 24 && Math.abs(y - (mello.y - 22)) < 34;
+      const bySunny = together && Math.abs(s.x + dx - sunny.x) < 20 && Math.abs(y - 90) < 30;
+      if (byMello || bySunny) {
+        trip.stars.add(id);
+        drawStars();
+      }
+    }));
+
+    if (stop.bridge.phase === 'cross' && mello.x > stop.end + (stop === trip.stops[trip.stops.length - 1] ? 110 : 30) && (mello.grounded || mello.flying)) arrive();
+  }
+
+  function sunnyAction() {
+    const stop = here();
+    if (stop.bridge.phase === 'choose') showTripHint();
+    else if (stop.bridge.phase === 'build') lay(Math.floor((sunny.x - stop.river) / (stop.fact.t * stop.plank)));
+  }
+
+  function planks(x, y, count, colour, plank) {
+    pen.fillStyle = colour;
+    pen.strokeStyle = '#1e2440';
+    pen.lineWidth = Math.min(1.5, plank * 0.2);
+    for (let i = 0; i < count; i++) {
+      pen.fillRect(x + i * plank, y, plank, 14);
+      pen.strokeRect(x + i * plank, y, plank, 14);
+    }
+  }
+  function words(text, x, y, size, colour = '#1e2440', back = null) {
+    pen.font = `700 ${size}px "Avenir Next", "Segoe UI", sans-serif`;
+    pen.direction = 'ltr'; // sums read left to right in Hebrew too
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
+    if (back) {
+      const w = pen.measureText(text).width + size * 0.8;
+      pen.fillStyle = back;
+      pen.beginPath();
+      pen.roundRect(x - w / 2, y - size * 0.75, w, size * 1.5, 6);
+      pen.fill();
+    }
+    pen.fillStyle = colour;
+    pen.fillText(text, x, y + 1);
+  }
+  function blob(x, y, rx, ry, fill, tilt = 0) {
+    pen.beginPath();
+    pen.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2);
+    pen.fillStyle = fill;
+    pen.fill();
+    pen.stroke();
+  }
+
+  /* Draws Mello in the scene. (0, 0) is between the feet. */
+  const SPRITE = 72; // size in the scene
+  const JUMP_FEET = [47, 46, 44, 43, 42, 42, 41, 41, 41, 41, 42, 43, 44, 45, 46, 48]; // from frame 8 on
+  function drawMello(now, still) {
+    let strip = 'idle';
+    let shot = still ? 0 : Math.floor(now / 80) % 32;
+    let feet = 57;
+    if (mello.flying) {
+      strip = 'balloon';
+      feet = 62;
+    } else if (!mello.grounded) {
+      const at = still ? 6 : clamp(Math.round(((mello.vy + 520) / 1040) * 15), 0, 15);
+      strip = 'jump';
+      shot = at + 8;
+      feet = JUMP_FEET[at]; // leaves out the floor shadow drawn lower in the frame
+    } else if (mello.stride) {
+      strip = 'run';
+      shot = still ? 0 : Math.floor(mello.stride * 1.7) % 16;
+    }
+    const scale = SPRITE / FRAME;
+    const tall = mello.grounded || mello.flying ? FRAME : feet + 1;
+    pen.imageSmoothingEnabled = false;
+    pen.drawImage(art[strip], shot * FRAME, 0, FRAME, tall, -SPRITE / 2, -(feet + 1) * scale, SPRITE, tall * scale);
+  }
+  function drawSunny(flap) {
+    pen.strokeStyle = '#6b4a00';
+    pen.lineWidth = 1.75;
+    blob(0, 0, 12, 10, '#ffd23f');
+    blob(-3, -1 - flap * 5, 8, 4.5, '#f2a900', flap * 0.6 - 0.2);
+    pen.fillStyle = '#e8731a';
+    pen.beginPath();
+    pen.moveTo(11, -3);
+    pen.lineTo(19, 0);
+    pen.lineTo(11, 3);
+    pen.fill();
+    pen.fillStyle = '#2a2046';
+    pen.beginPath();
+    pen.arc(6, -3, 1.9, 0, 7);
+    pen.fill();
+  }
+
+  function paint(now) {
+    const still = calm();
+    const stop = here();
+    const building = together && stop.bridge.phase === 'build';
+    const target = building ? sunny.x * 0.7 + mello.x * 0.3 : mello.x + width * 0.12;
+    const end = trip.stops[trip.stops.length - 1].end + 230;
+    const aim = clamp(target - width / 2, 0, end - width);
+    camera = camera === null || still ? aim : camera + (aim - camera) * 0.14;
+
+    const place = PLACES[stop.place];
+    pen.fillStyle = place.sky;
+    pen.fillRect(0, 0, width, VIEW);
+    pen.fillStyle = place.hill;
+    const drift = still ? 0 : camera * 0.3;
+    for (let i = -1; i < width / 220 + 2; i++) {
+      pen.beginPath();
+      pen.ellipse(i * 220 - (drift % 220) + 110, GROUND + 25, 170, 95, 0, 0, 7);
+      pen.fill();
+    }
+
+    pen.save();
+    pen.translate(-camera, 0);
+    pen.fillStyle = '#5aa9d6';
+    pen.fillRect(camera, GROUND + 14, width, VIEW);
+    const seen = (from, to) => to > camera - 60 && from < camera + width + 60;
+    trip.stops.forEach((s, i) => {
+      if (!seen(s.x, s.end)) return;
+      const { n, t } = s.fact;
+      const { phase, laid } = s.bridge;
+      const total = n * t;
+      const from = i ? s.x : -300;
+      pen.fillStyle = '#7a5233';
+      pen.fillRect(from, GROUND, s.river - from, VIEW);
+      pen.fillStyle = PLACES[s.place].land;
+      pen.fillRect(from, GROUND, s.river - from, 14);
+      pen.fillStyle = '#000';
+      pen.font = '76px sans-serif';
+      pen.textAlign = 'center';
+      pen.textBaseline = 'alphabetic';
+      pen.fillText(PLACES[s.place].icon, s.x + 58, GROUND - 6);
+      LEDGES.forEach((l) => {
+        pen.fillStyle = '#7a5233';
+        pen.fillRect(s.x + l.x, l.y, l.w, 12);
+        pen.fillStyle = PLACES[s.place].land;
+        pen.fillRect(s.x + l.x, l.y, l.w, 6);
+      });
+      STARS.forEach(([dx, y], j) => {
+        if (trip.stars.has(`${i}-${j}`)) return;
+        pen.fillStyle = '#000';
+        pen.font = '22px sans-serif';
+        pen.textBaseline = 'middle';
+        pen.fillText('⭐', s.x + dx, y);
+      });
+
+      // The clue cloud: a question mark until Mello floats up, then n rows of t dots
+      if (!s.clue || s === stop) {
+        const cx = s.x + CLOUD.x;
+        const gap = Math.min(10, 78 / n); // closer dots when there are many rows
+        const wide = s.clue ? Math.max(30, (t * gap) / 2 + 12) : 26;
+        const high = s.clue ? Math.max(17, (n * gap) / 2 + 8) : 17;
+        const cy = Math.max(CLOUD.y, high + 4);
+        pen.fillStyle = '#fff';
+        [[0, 0, 1, 1], [-0.65, 5, 0.5, 0.65], [0.65, 5, 0.5, 0.65]].forEach(([dx, dy, w, h]) => {
+          pen.beginPath();
+          pen.ellipse(cx + wide * dx, cy + dy, wide * w, high * h, 0, 0, Math.PI * 2);
+          pen.fill();
+        });
+        if (!s.clue) words('?', cx, cy + 1, 22);
+        else {
+          pen.fillStyle = '#5b3fa0';
+          for (let r = 0; r < n; r++) for (let c = 0; c < t; c++) {
+            pen.beginPath();
+            pen.arc(cx + (c - (t - 1) / 2) * gap, cy + (r - (n - 1) / 2) * gap, gap * 0.36, 0, 7);
+            pen.fill();
+          }
+        }
+      }
+
+      // The river: an outline for every group, filled in as the bridge is laid
+      const colour = rodColour(t);
+      const quick = still || s !== stop || together;
+      laid.forEach((order, g) => {
+        const span = t * s.plank;
+        const x = s.river + g * span;
+        const shown = order ? (quick ? t : clamp(Math.floor((now - trip.builtAt) / Math.min(70, 1600 / total)) - g * t, 0, t)) : 0;
+        pen.setLineDash([5, 4]);
+        pen.strokeStyle = '#1e2440';
+        pen.lineWidth = 2;
+        pen.strokeRect(x + 2, GROUND - 1, span - 4, 16);
+        pen.setLineDash([]);
+        pen.lineWidth = Math.min(2, s.plank * 0.25);
+        if (!shown) for (let p = 1; p < t; p++) pen.strokeRect(x + p * s.plank, GROUND + 4, 0.01, 6);
+        planks(x, GROUND, shown, colour, s.plank);
+        const label = shown === t ? order * t : trip.hint && s === stop && g < n - 1 ? (g + 1) * t : null;
+        if (label) words(String(label), x + span / 2, GROUND + 34, Math.min(17, span * (label > 99 ? 0.33 : 0.55)), '#fff', '#1e2440');
+      });
+      words(phase === 'cross' ? `${n} × ${t} = ${total}` : `${n} × ${t}`, (s.river + s.end) / 2, GROUND - 105, 24, '#1e2440', 'rgba(255,255,255,.88)');
+
+      if (s === stop && phase === 'choose') {
+        words(`${n} × ${t} = ?`, s.x + BUNDLES[1], 78, 22, '#1e2440', 'rgba(255,255,255,.88)');
+        BUNDLES.forEach((dx, b) => {
+          const x = s.x + dx;
+          pen.fillStyle = '#c98f4e';
+          pen.strokeStyle = '#4a2f1a';
+          pen.lineWidth = 2.5;
+          pen.beginPath();
+          pen.roundRect(x - 27, BUNDLE_BOTTOM - 46, 54, 46, 6);
+          pen.fill();
+          pen.stroke();
+          words(String(s.options[b]), x, BUNDLE_BOTTOM - 23, s.options[b] > 99 ? 18 : 22, '#1e2440', '#fff');
+        });
+        // What the chosen bundle would build, shown for a moment
+        if (trip.wrong && now - trip.wrong.at < 3500) {
+          pen.globalAlpha = 0.6;
+          planks(s.river, GROUND - 18, trip.wrong.value, colour, s.plank);
+          pen.globalAlpha = 1;
+          words(String(trip.wrong.value), s.river + (trip.wrong.value * s.plank) / 2, GROUND - 32, 17, '#1e2440', '#fff1c7');
+        }
+      }
+    });
+    const home = trip.stops[trip.stops.length - 1].end;
+    if (seen(home, home + 300)) {
+      pen.fillStyle = '#7a5233';
+      pen.fillRect(home, GROUND, 700, VIEW);
+      pen.fillStyle = '#7fae6b';
+      pen.fillRect(home, GROUND, 700, 14);
+      pen.fillStyle = '#000';
+      pen.font = '96px sans-serif';
+      pen.textBaseline = 'alphabetic';
+      pen.fillText('🏡', home + 150, GROUND - 6);
+    }
+
+    pen.save();
+    pen.translate(mello.x, mello.y);
+    pen.scale(mello.facing, 1);
+    drawMello(now, still);
+    pen.restore();
+    if (together) {
+      pen.save();
+      pen.translate(sunny.x, 90 + (still ? 0 : Math.sin(now / 300) * 4));
+      pen.scale(sunny.facing, 1);
+      drawSunny(still ? 0 : Math.sin(now / 70));
+      pen.restore();
+      if (building) planks(sunny.x - (stop.fact.t * stop.plank) / 2, 106, stop.fact.t, rodColour(stop.fact.t), stop.plank);
+    }
+    pen.restore();
+  }
+
+  function sizeScene() {
+    const box = canvas.getBoundingClientRect();
+    if (!box.width) return;
+    const sharp = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(box.width * sharp);
+    canvas.height = Math.round(box.height * sharp);
+    width = (box.width / box.height) * VIEW;
+    pen.setTransform(canvas.height / VIEW, 0, 0, canvas.height / VIEW, 0, 0);
+  }
+  const sceneOn = () => walking && !paused && !trip.done && !$('view-game').hidden;
+  function runScene() {
+    if (!frame && sceneOn()) {
+      before = 0;
+      sizeScene();
+      frame = requestAnimationFrame(loop);
+    }
+  }
+  function loop(now) {
+    frame = 0;
+    if (!sceneOn()) return;
+    spare = before ? Math.min(spare + (now - before) / 1000, 0.1) : 0;
+    before = now;
+    for (; spare >= 1 / 120 && !trip.done; spare -= 1 / 120) tick(1 / 120);
+    if (trip.done) return;
+    paint(now);
+    // Where everyone is, for automated tests
+    Object.assign($('stage').dataset, { mello: Math.round(mello.x), height: Math.round(GROUND - mello.y), flying: mello.flying, sunny: Math.round(sunny.x), stop: trip.at, phase: here().bridge.phase });
+    frame = requestAnimationFrame(loop);
+  }
+  new ResizeObserver(() => { if (sceneOn()) sizeScene(); }).observe(canvas);
+
+  /* Controls. Physical key positions, so they work with an English or a Hebrew keyboard. */
+  const KEYS_ONE = { ArrowLeft: 'left', ArrowRight: 'right', KeyA: 'left', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', Space: 'up' };
+  const KEYS_TWO = { KeyA: 'left', KeyD: 'right', KeyW: 'up', ArrowLeft: 'left2', ArrowRight: 'right2', ArrowDown: sunnyAction };
+  function hold(action, pressed, down) {
+    held[action] = down;
+    if (action === 'up' && pressed) jumpAsked = 0.12;
+  }
+  function onKey(event, down) {
+    if (event.code === 'Enter' && down && lesson.open && event.target === $('stage')) nextLesson();
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.code === 'Space' && event.target.closest('button')) return;
+    const action = (together ? KEYS_TWO : KEYS_ONE)[event.code];
+    if (!action) return;
+    event.preventDefault();
+    if (typeof action === 'string') hold(action, down && !event.repeat, down);
+    else if (down && !event.repeat) action();
+  }
+  $('play').addEventListener('keydown', (event) => onKey(event, true));
+  $('play').addEventListener('keyup', (event) => onKey(event, false));
+  $('play').addEventListener('focusout', (event) => { if (!$('play').contains(event.relatedTarget)) letGo(); });
+  window.addEventListener('blur', letGo);
+
+  const PADS = { 'go-left': 'left', 'go-right': 'right', 'go-jump': 'up', 'fly-left': 'left2', 'fly-right': 'right2', 'fly-drop': sunnyAction };
+  Object.entries(PADS).forEach(([id, action]) => {
+    const button = $(id);
+    const holds = typeof action === 'string';
+    button.addEventListener('pointerdown', (event) => {
+      if (event.button !== 0) return;
+      button.setPointerCapture(event.pointerId); // each finger keeps its own button
+      if (holds) hold(action, true, true);
+      else action();
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((type) => button.addEventListener(type, () => {
+      if (holds) held[action] = false;
+    }));
+    button.addEventListener('contextmenu', (event) => event.preventDefault());
+    button.addEventListener('click', (event) => { // Enter, Space or a switch device: one step at a time
+      if (event.detail !== 0) return;
+      if (!holds) action();
+      else {
+        hold(action, true, true);
+        setTimeout(() => { held[action] = false; }, 250);
+      }
+    });
+  });
+  canvas.addEventListener('click', (event) => { // pointing at a bundle also chooses it
+    const box = canvas.getBoundingClientRect();
+    const x = ((event.clientX - box.left) / box.height) * VIEW + camera;
+    const y = ((event.clientY - box.top) / box.height) * VIEW;
+    const hit = BUNDLES.findIndex((dx) => Math.abs(here().x + dx - x) < 34);
+    if (hit >= 0 && y > BUNDLE_BOTTOM - 60 && y < BUNDLE_BOTTOM + 14) choose(here().options[hit]);
+    $('stage').focus({ preventScroll: true });
+  });
+
+  /* ---------- Reference table ---------- */
+
+  const cells = [];
+  const chosen = { n: 3, t: 4 };
+  function buildGrid() {
+    const head = el('tr', {}, el('th', { textContent: '×', scope: 'col' }),
+      ...M.NUMBERS.map((t) => el('th', { textContent: t, scope: 'col' })));
+    const rows = M.NUMBERS.map((n) => {
+      cells[n] = M.NUMBERS.map((t) => {
+        const cell = el('td', { textContent: M.product({ n, t }) });
+        cell.setAttribute('role', 'gridcell');
+        cell.addEventListener('click', () => selectCell(n, t));
+        cell.addEventListener('keydown', (event) => moveCell(event, n, t));
+        return cell;
+      });
+      return el('tr', {}, el('th', { textContent: n, scope: 'row' }), ...cells[n]);
+    });
+    $('grid').append(el('thead', {}, head), el('tbody', {}, ...rows));
+    $('ref-pick').append(el('option', { value: 'all' }), ...M.NUMBERS.map((t) => el('option', { value: t })));
+  }
+
+  function selectCell(n, t) {
+    Object.assign(chosen, { n, t });
+    drawReference();
+    cells[n][t].focus({ preventScroll: true });
+    cells[n][t].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  function moveCell(event, n, t) {
+    if (event.altKey || event.metaKey || event.shiftKey) return;
+    const last = M.MAX;
+    const arrow = ARROWS[event.key];
+    const to = arrow ? [n + arrow[0], t + arrow[1]] : {
+      Home: [event.ctrlKey ? 0 : n, 0], End: [event.ctrlKey ? last : n, last],
+    }[event.key];
+    if (!to) return;
+    event.preventDefault();
+    selectCell(clamp(to[0], 0, last), clamp(to[1], 0, last));
+  }
+
+  function drawReference() {
+    const pick = $('ref-pick');
+    [...pick.options].forEach((option) => {
+      option.textContent = option.value === 'all' ? T.refAll : T.stageOne(option.value);
+    });
+    const all = pick.value === 'all';
+    const table = Number(pick.value);
+    $('scroller').hidden = $('ref-note').hidden = $('readout').hidden = !all;
+    $('facts').hidden = all;
+    $('ref-title').textContent = all ? T.refTitle : T.stageOne(table);
+    $('facts').replaceChildren(...(all ? [] : M.NUMBERS.map((n) =>
+      el('li', { textContent: T.equation(n, table) }))));
+    $('readout').textContent = T.equation(chosen.n, chosen.t);
+    cells.forEach((row, r) => row.forEach((cell, c) => {
+      const isChosen = r === chosen.n && c === chosen.t;
+      cell.className = r > 0 && c > 0 && r <= chosen.n && c <= chosen.t ? 'area' : '';
+      cell.tabIndex = isChosen ? 0 : -1;
+      cell.setAttribute('aria-selected', String(isChosen));
+    }));
+  }
+  $('ref-pick').addEventListener('change', drawReference);
+
+  /* ---------- Views and language ---------- */
+
+  const VIEWS = ['menu', 'practice', 'game', 'test', 'reference'];
+  function showView(view, focus) {
+    VIEWS.forEach((v) => {
+      $(`view-${v}`).hidden = v !== view;
+      if (v === view) $(`nav-${v}`).setAttribute('aria-current', 'page');
+      else $(`nav-${v}`).removeAttribute('aria-current');
+    });
+    document.querySelector('.views').hidden = view === 'menu'; // the menu itself is the way in
+    letGo();
+    runScene();
+    wakeMello();
+    if (focus) focus.focus();
+    window.scrollTo(0, 0);
+  }
+  VIEWS.forEach((view) => {
+    $(`nav-${view}`).addEventListener('click', () => showView(view, view === 'menu' ? $('menu-practice') : null));
+    if (view !== 'menu') $(`menu-${view}`).addEventListener('click', () => showView(view, $(`nav-${view}`)));
+  });
+
+  function setLanguage(code) {
+    T = window.Texts[code];
+    document.documentElement.lang = code;
+    document.documentElement.dir = T.dir;
+    document.title = T.title;
+    document.querySelectorAll('[data-t]').forEach((node) => { node.textContent = T[node.dataset.t]; });
+    document.querySelectorAll('[data-t-label]').forEach((node) => node.setAttribute('aria-label', T[node.dataset.tLabel]));
+    ['en', 'he'].forEach((c) => $(`lang-${c}`).setAttribute('aria-pressed', String(c === code)));
+    [...practiceChooser.inputs, ...quizChooser.inputs]
+      .forEach((input) => input.setAttribute('aria-label', T.stageOne(input.value)));
+    $('announce').textContent = '';
+    if (!$('hint').hidden) drawHint(false);
+    drawStage();
+    drawProgress();
+    drawSettings();
+    drawTest();
+    drawTrip();
+    drawReference();
+  }
+  ['en', 'he'].forEach((code) => $(`lang-${code}`).addEventListener('click', () => {
+    setLanguage(code);
+    // Remembers the language in the address, so a reload or shared link keeps it.
+    try { window.history.replaceState(null, '', `#${code}`); } catch (error) { /* not allowed in some previews */ }
+  }));
+
+  const asked = window.location.hash.slice(1);
+  const preferred = (navigator.language || '').toLowerCase();
+  buildGrid();
+  newTrip();
+  practiceChooser.choose(state.tables);
+  quizChooser.choose(quiz.tables);
+  showView('menu');
+  setLanguage(window.Texts[asked] ? asked : /^(he|iw)\b/.test(preferred) ? 'he' : 'en');
+})();
+</script>
+</body>
+</html>
